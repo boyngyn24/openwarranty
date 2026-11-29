@@ -526,6 +526,7 @@ const vi: Dict = {
   bkErr_cancelled: 'Đã hủy chữ ký.',
   act_backup_saved: 'Đã lưu bản sao lưu',
   act_backup_restored: 'Đã khôi phục bản sao lưu',
+  googleDebug: 'Chi tiết kỹ thuật',
 }
 
 export default vi

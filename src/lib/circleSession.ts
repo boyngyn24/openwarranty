@@ -26,6 +26,8 @@ interface CircleState {
   step: CircleStep
   wallet?: CircleWallet
   error?: string
+  /** Short, token-free log of the sign-in steps. It survives the Google redirect and is shown to help support. */
+  trace: string[]
 }
 
 /* ---------- cookies (session scoped, SameSite=Strict) ---------- */
@@ -45,7 +47,27 @@ const SESSION_COOKIES = ['ow_userToken', 'ow_encKey', 'ow_wallet']
 const DEVICE_COOKIES = ['ow_deviceId', 'ow_deviceToken', 'ow_deviceEncKey']
 
 /* ---------- tiny external store ---------- */
-let state: CircleState = { step: 'signedOut' }
+const TRACE_KEY = 'ow_circle_trace'
+const loadTrace = (): string[] => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(TRACE_KEY) ?? '[]') as unknown
+    return Array.isArray(v) ? (v as string[]).slice(-40) : []
+  } catch {
+    return []
+  }
+}
+let state: CircleState = { step: 'signedOut', trace: loadTrace() }
+/** Never pass tokens or keys here. */
+function trace(msg: string) {
+  const line = `${new Date().toISOString().slice(11, 19)} ${msg}`
+  state = { ...state, trace: [...state.trace, line].slice(-40) }
+  try {
+    sessionStorage.setItem(TRACE_KEY, JSON.stringify(state.trace))
+  } catch {
+    // storage unavailable
+  }
+  listeners.forEach((l) => l())
+}
 const listeners = new Set<() => void>()
 function setState(next: Partial<CircleState>) {
   state = { ...state, ...next }
@@ -89,14 +111,22 @@ async function buildSdk(): Promise<W3SSdk> {
   const deviceEncryptionKey = getCookie('ow_deviceEncKey')
   const onLoginComplete = (error: unknown, result: unknown) => {
     if (error) {
-      setState({ step: 'signedOut', error: (error as Error).message || 'login failed' })
+      const e = error as { message?: string; code?: number }
+      trace(`login callback error ${e.code ?? ''} ${e.message ?? ''}`)
+      setState({ step: 'signedOut', error: e.message || 'login failed' })
       return
     }
-    const r = result as { userToken: string; encryptionKey: string }
+    const r = result as { userToken?: string; encryptionKey?: string }
+    trace(`login callback ok userToken=${r?.userToken ? 'yes' : 'no'} encryptionKey=${r?.encryptionKey ? 'yes' : 'no'}`)
+    if (!r?.userToken || !r?.encryptionKey) {
+      setState({ step: 'signedOut', error: 'login returned no token' })
+      return
+    }
     setCookie('ow_userToken', r.userToken)
     setCookie('ow_encKey', r.encryptionKey)
     void ensureWallet()
   }
+  trace(`sdk init: url hash ${window.location.hash ? `present (${window.location.hash.length} chars)` : 'none'}, search ${window.location.search ? 'present' : 'none'}, device cookies ${deviceToken && deviceEncryptionKey ? 'yes' : 'no'}`)
   const instance = new W3SSdk(
     {
       appSettings: { appId: CIRCLE_APP_ID ?? '' },
@@ -114,6 +144,7 @@ async function buildSdk(): Promise<W3SSdk> {
   )
   // Establishes the iframe session with Circle; execute() fails silently without it.
   const id = await instance.getDeviceId()
+  trace(`sdk ready, deviceId ${id ? 'yes' : 'no'}`)
   if (id) setCookie('ow_deviceId', id, 30 * 24 * 3600)
   return instance
 }
@@ -122,12 +153,14 @@ async function buildSdk(): Promise<W3SSdk> {
 export async function bootCircle(): Promise<void> {
   if (booted || !circleConfigured) return
   booted = true
+  trace(`boot: userToken cookie ${getCookie('ow_userToken') ? 'yes' : 'no'}, wallet cookie ${readWallet() ? 'yes' : 'no'}`)
   try {
     sdk = await buildSdk()
     const wallet = readWallet()
     if (getCookie('ow_userToken') && wallet) setState({ step: 'ready', wallet })
     else if (getCookie('ow_userToken')) void ensureWallet()
   } catch (e) {
+    trace(`sdk failed: ${(e as Error).message}`)
     setState({ error: (e as Error).message || 'sdk failed' })
   }
 }
@@ -148,7 +181,9 @@ export async function startGoogleLogin(): Promise<void> {
   try {
     if (!sdk) sdk = await buildSdk()
     const deviceId = getCookie('ow_deviceId') || (await sdk.getDeviceId())
+    trace('start google login: requesting device token')
     const t = await api<{ deviceToken: string; deviceEncryptionKey: string }>('device-token', { deviceId })
+    trace('device token ok, redirecting to Google')
     setCookie('ow_deviceToken', t.deviceToken, 30 * 60)
     setCookie('ow_deviceEncKey', t.deviceEncryptionKey, 30 * 60)
     const { SocialLoginProvider } = await import('@circle-fin/w3s-pw-web-sdk/dist/src/types')
@@ -162,6 +197,7 @@ export async function startGoogleLogin(): Promise<void> {
     })
     await sdk.performLogin(SocialLoginProvider.GOOGLE)
   } catch (e) {
+    trace(`start login failed: ${(e as Error).message}`)
     setState({ step: 'signedOut', error: (e as Error).message || 'login failed' })
   }
 }
@@ -187,12 +223,16 @@ export async function ensureWallet(): Promise<void> {
   const userToken = getCookie('ow_userToken')
   if (!userToken) return
   setState({ step: 'creatingWallet', error: undefined })
+  trace('ensure wallet: listing wallets')
   try {
     let wallets = await listWallets()
+    trace(`wallets found: ${wallets.length}`)
     if (wallets.length === 0) {
       const init = await api<{ challengeId?: string; code?: number }>('initialize', { userToken })
+      trace(`initialize: ${init.challengeId ? 'challenge' : `code ${init.code}`}`)
       if (init.challengeId) {
         await runChallenge(init.challengeId)
+        trace('PIN challenge done')
         for (let i = 0; i < 15 && wallets.length === 0; i++) {
           await new Promise((r) => setTimeout(r, 2000))
           wallets = await listWallets()
@@ -211,6 +251,7 @@ export async function ensureWallet(): Promise<void> {
       setState({ error: 'expired' })
       return
     }
+    trace(`wallet setup failed: ${(e as Error).message}`)
     setState({ step: 'signedOut', error: (e as Error).message || 'wallet failed' })
   }
 }

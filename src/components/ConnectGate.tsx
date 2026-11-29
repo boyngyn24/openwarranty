@@ -42,6 +42,12 @@ function GoogleCard() {
         </button>
       )}
       {circle.error && <p className="mt-3 text-xs text-red-700">{circle.error === 'expired' ? t('googleExpired') : `${t('googleError')} ${circle.error}`}</p>}
+      {circleConfigured && circle.trace.length > 0 && (
+        <details className="mt-3 text-[11px] text-ink-mute">
+          <summary className="cursor-pointer font-semibold">{t('googleDebug')}</summary>
+          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-canvas p-2 font-mono text-[10px] leading-relaxed text-ink-soft">{circle.trace.join('\n')}</pre>
+        </details>
+      )}
       <p className="mt-4 flex gap-2 text-[11px] leading-snug text-ink-mute">
         <ShieldAlert size={14} className="mt-0.5 shrink-0" /> {t('googleLossWarning')}
       </p>

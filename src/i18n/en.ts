@@ -524,6 +524,7 @@ const en = {
   bkErr_cancelled: 'Signature cancelled.',
   act_backup_saved: 'Backup saved',
   act_backup_restored: 'Backup restored',
+  googleDebug: 'Technical details',
 }
 
 export default en
