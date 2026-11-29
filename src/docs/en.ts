@@ -112,6 +112,7 @@ export const docsEn: DocSection[] = [
           'The controller is the account managing the digital record. It is not proof of legal ownership of the physical device.',
           'Your wallet\'s private key never passes through the app. The wallet signs every transaction.',
           'Google wallets are created by Circle using MPC: the key is split, and only you (through your Google account and PIN) can authorize a transaction. The app and Circle cannot send transactions on your behalf. The Circle API key lives only on the server, never in the browser.',
+          'After Google sign-in the app shows your Google name and email. They are kept only in a short-lived cookie in your browser and are never sent to our server.',
           'If you lose access to your Google account or forget your PIN, nobody can recover a Google wallet, including us and Circle. A Google wallet and an EVM wallet have different addresses, so they are separate workspaces.',
         ],
       },

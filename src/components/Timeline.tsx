@@ -150,6 +150,7 @@ export default function Timeline({ product }: { product: Product }) {
                 </button>
               </div>
 
+              {e.anchor.status === 'FAILED' && e.anchor.detail && <p className="mt-1 break-words font-mono text-[11px] text-ink-mute">{e.anchor.detail}</p>}
               {e.anchor.status === 'FAILED' && e.anchor.error && (
                 <p className="mt-2 text-sm text-red-600">{t(ERR_KEY[(e.anchor.error as AnchorErrorKind) in ERR_KEY ? (e.anchor.error as AnchorErrorKind) : 'unknown'])}</p>
               )}

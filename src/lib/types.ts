@@ -84,6 +84,8 @@ export interface AnchorState {
   txHash?: string
   blockNumber?: string
   error?: string
+  /** Raw reason shown to help diagnose a failed anchor. Never contains secrets. */
+  detail?: string
   anchoredAt?: number
 }
 

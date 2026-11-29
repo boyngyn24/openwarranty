@@ -10,6 +10,12 @@ import type { AnchorState, LifecycleEvent, Product } from './types'
 
 export type AnchorErrorKind = 'rejected' | 'funds' | 'wrongController' | 'reverted' | 'network' | 'noContract' | 'expired' | 'unknown'
 
+/** A short, single-line reason taken from the raw error, for display next to a failed anchor. */
+export function errorDetail(e: unknown): string {
+  const err = e as { shortMessage?: string; message?: string }
+  return (err?.shortMessage ?? err?.message ?? '').replace(/\s+/g, ' ').trim().slice(0, 220)
+}
+
 export function classifyError(e: unknown): AnchorErrorKind {
   const err = e as { code?: number; message?: string; shortMessage?: string; cause?: { code?: number } }
   const msg = `${err?.shortMessage ?? ''} ${err?.message ?? ''}`.toLowerCase()
@@ -17,7 +23,7 @@ export function classifyError(e: unknown): AnchorErrorKind {
   if (err?.code === 4001 || err?.cause?.code === 4001 || msg.includes('user rejected') || msg.includes('user denied') || msg.includes('cancel')) return 'rejected'
   if (msg.includes('unauthorizedcontroller')) return 'wrongController'
   if (msg.includes('insufficient funds') || msg.includes('exceeds balance') || msg.includes('insufficient balance')) return 'funds'
-  if (msg.includes('revert') || msg.includes('terminal state')) return 'reverted'
+  if (msg.includes('revert') || msg.includes('terminal state') || msg.includes('transaction failed') || msg.includes('transaction denied')) return 'reverted'
   if (msg.includes('network') || msg.includes('timeout') || msg.includes('fetch')) return 'network'
   return 'unknown'
 }
@@ -132,7 +138,7 @@ export function useAnchor(update: UpdateProduct) {
           patchAnchor(update, product.id, key, prior.status === 'PENDING' ? { status: 'LOCAL' } : prior)
           note('anchor_cancelled')
         } else {
-          patchAnchor(update, product.id, key, { status: 'FAILED', error: kind })
+          patchAnchor(update, product.id, key, { status: 'FAILED', error: kind, detail: errorDetail(e) })
           note('anchor_failed', { detail: kind })
         }
         return { ok: false, kind }

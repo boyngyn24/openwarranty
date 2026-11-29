@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import { useT } from '@/i18n'
+import { Info } from 'lucide-react'
 import { FLOW_TEXT } from '@/lib/flowText'
+import { STAGE_UI } from '@/lib/flowTheme'
+import { lifecycleDetail, sequenceDetail, workflowDetail } from '@/lib/stepDetails'
 import ActivityTimeline from '@/components/ActivityTimeline'
-import FlowDiagram, { WORKFLOW_STEPS, kindsOfNode, workflowCaption } from '@/components/FlowDiagram'
+import FlowDiagram, { WORKFLOW_STEPS, kindsOfNode } from '@/components/FlowDiagram'
 import FlowStage from '@/components/flow/FlowStage'
-import LifecycleDiagram, { LIFECYCLE_STEPS, lifecycleCaption } from '@/components/flow/LifecycleDiagram'
+import LifecycleDiagram, { LIFECYCLE_STEPS } from '@/components/flow/LifecycleDiagram'
 import NodeDetail from '@/components/flow/NodeDetail'
-import SequenceDiagram, { SEQ_STEPS, seqCaption } from '@/components/flow/SequenceDiagram'
+import SequenceDiagram, { SEQ_STEPS } from '@/components/flow/SequenceDiagram'
 import TypeLegend from '@/components/flow/TypeLegend'
 import { SelectField } from '@/components/Field'
 import { useSession } from '@/lib/session'
@@ -26,9 +29,9 @@ const VIEW_TEXT = {
     lifecycle: { chip: 'Lifecycle', title: 'Status lifecycle', sub: 'How the anchor status of an event and the warranty status of a product change.' },
   },
   vi: {
-    workflow: { chip: 'Workflow', title: 'Quy trình của dapp', sub: 'Mọi bước của ứng dụng, từ kết nối ví đến chia sẻ passport.' },
-    sequence: { chip: 'Sequence', title: 'Ghi nhận, neo, xác minh và chia sẻ', sub: 'Ai trao đổi với ai, theo thứ tự, khi bạn dùng ứng dụng.' },
-    lifecycle: { chip: 'Lifecycle', title: 'Vòng đời trạng thái', sub: 'Trạng thái neo của một sự kiện và trạng thái bảo hành của một sản phẩm thay đổi thế nào.' },
+    workflow: { chip: 'Quy trình', title: 'Quy trình của dapp', sub: 'Mọi bước của ứng dụng, từ kết nối ví đến chia sẻ passport.' },
+    sequence: { chip: 'Trình tự', title: 'Ghi nhận, neo, xác minh và chia sẻ', sub: 'Ai trao đổi với ai, theo thứ tự, khi bạn dùng ứng dụng.' },
+    lifecycle: { chip: 'Vòng đời', title: 'Vòng đời trạng thái', sub: 'Trạng thái neo của một sự kiện và trạng thái bảo hành của một sản phẩm thay đổi thế nào.' },
   },
 } as const
 
@@ -55,7 +58,8 @@ export default function Flowchart() {
   }, [all, node, productId, view])
 
   const steps = view === 'workflow' ? WORKFLOW_STEPS : view === 'sequence' ? SEQ_STEPS : LIFECYCLE_STEPS
-  const caption = (s: number) => (view === 'workflow' ? workflowCaption(s, lang) : view === 'sequence' ? seqCaption(s, lang) : lifecycleCaption(s, lang))
+  const detail = (s: number) => (view === 'workflow' ? workflowDetail(s, lang) : view === 'sequence' ? sequenceDetail(s, lang) : lifecycleDetail(s, lang))
+  const ui = STAGE_UI[lang]
 
   return (
     <div className="space-y-6">
@@ -80,17 +84,27 @@ export default function Flowchart() {
         ))}
       </div>
 
-      <FlowStage key={view} title={vt.title} subtitle={vt.sub} steps={steps} caption={caption} legend={<TypeLegend types={LEGEND_TYPES[view]} />}>
-        {({ live, step }) =>
+      <FlowStage key={view} title={vt.title} subtitle={vt.sub} steps={steps} detail={detail} legend={<TypeLegend types={LEGEND_TYPES[view]} />}>
+        {({ live, step, fit }) =>
           view === 'workflow' ? (
-            <FlowDiagram entries={all} selected={node} onSelect={setNode} live={live} step={step} />
+            <FlowDiagram entries={all} selected={node} onSelect={setNode} live={live} step={step} fit={fit} />
           ) : view === 'sequence' ? (
-            <SequenceDiagram live={live} step={step} />
+            <SequenceDiagram live={live} step={step} fit={fit} />
           ) : (
-            <LifecycleDiagram live={live} step={step} />
+            <LifecycleDiagram live={live} step={step} fit={fit} />
           )
         }
       </FlowStage>
+
+      <div className="flex gap-2.5 rounded-xl border border-lime-300/60 bg-lime-50 p-3 text-xs text-lime-950">
+        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-lime-200/70">
+          <Info size={13} />
+        </span>
+        <div>
+          <div className="font-semibold">{ui.principlesTitle}</div>
+          <p className="mt-0.5 leading-relaxed">{ui.principlesBody}</p>
+        </div>
+      </div>
 
       {view === 'workflow' ? <NodeDetail entries={all} selected={node} /> : <p className="text-xs text-ink-mute">{FLOW_TEXT[lang].ui.liveHint}</p>}
 

@@ -31,7 +31,7 @@ Hướng phát triển: trở thành "hộ chiếu sản phẩm" (Open Product P
 | Contract `OpenWarrantyRegistry` | Ghi lại dấu vân tay các sự kiện trên Arc Testnet |
 | Arc Testnet | Mạng blockchain, phí gas trả bằng USDC thử nghiệm |
 
-Không có máy chủ nào lưu hồ sơ của bạn. Ngoại lệ duy nhất: khi bạn tạo link chia sẻ rút gọn, một máy chủ nhỏ lưu bản mã hóa của passport.
+Không có máy chủ nào lưu hồ sơ của bạn. Ngoại lệ duy nhất: khi bạn tạo liên kết chia sẻ rút gọn, một máy chủ nhỏ lưu bản mã hóa của passport.
 
 ### Vòng đời của một hồ sơ
 
@@ -72,7 +72,7 @@ Contract còn ép thứ tự: sự kiện số 2 chỉ neo được sau sự ki�
 | Tên, hãng, model, giá, nơi bán, ghi chú | Trình duyệt của bạn | Không |
 | Tệp hóa đơn, phiếu bảo hành | Chỉ lưu tên, dung lượng và dấu vân tay SHA-256, tệp gốc không được tải lên | Không |
 | Muối riêng tư | Trình duyệt của bạn | Không |
-| Bản mã passport của link rút gọn | Máy chủ link rút gọn, đã mã hóa, không có khóa giải mã | Không |
+| Bản mã passport của liên kết rút gọn | Máy chủ liên kết rút gọn, đã mã hóa, không có khóa giải mã | Không |
 | Dấu vân tay sự kiện | Trình duyệt và Arc | Có |
 | Mã định danh sản phẩm, mã sự kiện, số thứ tự, loại sự kiện | Trình duyệt và Arc | Có |
 | Địa chỉ ví neo và thời điểm neo | Arc | Có |
@@ -92,12 +92,12 @@ Mỗi trường dữ liệu được băm cùng một muối ngẫu nhiên riên
 
 ### Liên kết passport
 
-- Link chia sẻ là **link rút gọn** dạng `/p/mã#khóa`. Passport được mã hóa ngay trong trình duyệt (AES-GCM), chỉ bản mã được gửi lên máy chủ. Khóa giải mã nằm sau dấu `#` nên không bao giờ tới máy chủ, máy chủ không đọc được nội dung.
+- Liên kết chia sẻ là **liên kết rút gọn** dạng `/p/mã#khóa`. Passport được mã hóa ngay trong trình duyệt (AES-GCM), chỉ bản mã được gửi lên máy chủ. Khóa giải mã nằm sau dấu `#` nên không bao giờ tới máy chủ, máy chủ không đọc được nội dung.
 - Passport chứa các trường bạn **chọn hiện**, kèm muối của các trường đó để người xem kiểm tra được. Trường bị ẩn chỉ xuất hiện dưới dạng dấu vân tay, không thể đọc ngược.
 - Người xem thấy ngay các trường cần thiết. Các trường phụ và thông tin xác minh nằm trong cửa sổ **Chi tiết**, chỉ hiện khi bấm vào.
-- Nếu dịch vụ link rút gọn không dùng được, ứng dụng tạo liên kết đầy đủ chứa toàn bộ dữ liệu sau dấu `#`. Link này vẫn dùng được nhưng dài.
+- Nếu dịch vụ liên kết rút gọn không dùng được, ứng dụng tạo liên kết đầy đủ chứa toàn bộ dữ liệu sau dấu `#`. Liên kết này vẫn dùng được nhưng dài.
 - Ai có liên kết là xem được các trường đã hiện. Hãy gửi cho người bạn tin tưởng. Mặc định các trường nhạy cảm (đuôi serial, nơi bán, giá, tên tài liệu, chi phí sửa, điều khoản, lý do) được ẩn sẵn.
-- Mất phần sau dấu `#` thì không mở được link rút gọn. Hãy sao chép nguyên cả link.
+- Mất phần sau dấu `#` thì không mở được liên kết rút gọn. Hãy sao chép nguyên cả liên kết.
 
 ### Giới hạn bạn cần biết
 

@@ -153,9 +153,9 @@ export async function handleCircle(stores: Stores, ip: string, req: Request, pat
       const refId = str(b.refId, 128)
       if (!walletId || !refId) return json({ error: 'bad_input' }, 400)
       const r = await client.listTransactions({ userToken, walletIds: [walletId], blockchain: ARC })
-      const tx = ((r.data?.transactions ?? []) as { id: string; state: string; txHash?: string; refId?: string }[]).find((t) => t.refId === refId)
+      const tx = ((r.data?.transactions ?? []) as { id: string; state: string; txHash?: string; refId?: string; errorReason?: string; errorDetails?: string }[]).find((t) => t.refId === refId)
       if (!tx) return json({ found: false })
-      return json({ found: true, id: tx.id, state: tx.state, txHash: tx.txHash })
+      return json({ found: true, id: tx.id, state: tx.state, txHash: tx.txHash, errorReason: tx.errorReason, errorDetails: tx.errorDetails })
     }
 
     return json({ error: 'not_found' }, 404)

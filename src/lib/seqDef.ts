@@ -28,7 +28,7 @@ export const PARTICIPANTS: Participant[] = [
   { id: 'store', type: 'context', label: { en: 'Browser storage', vi: 'Bộ nhớ cục bộ' }, sub: { en: 'records + salts', vi: 'hồ sơ + muối' } },
   { id: 'wallet', type: 'policy', label: { en: 'Wallet', vi: 'Ví' }, sub: { en: 'signs transactions', vi: 'ký giao dịch' } },
   { id: 'arc', type: 'action', label: { en: 'Arc Registry', vi: 'Arc Registry' }, sub: { en: 'OpenWarrantyRegistry', vi: 'OpenWarrantyRegistry' } },
-  { id: 'link', type: 'logic', label: { en: 'Link service', vi: 'Dịch vụ link' }, sub: { en: 'ciphertext only', vi: 'chỉ bản mã' } },
+  { id: 'link', type: 'logic', label: { en: 'Link service', vi: 'Dịch vụ liên kết' }, sub: { en: 'ciphertext only', vi: 'chỉ bản mã' } },
   { id: 'viewer', type: 'external', label: { en: 'Viewer', vi: 'Người xem' }, sub: { en: 'no wallet needed', vi: 'không cần ví' } },
 ]
 
@@ -44,7 +44,7 @@ const m = (from: string, to: string, segment: number, variant: MsgVariant, en: s
 export const MESSAGES: Msg[] = [
   m('user', 'app', 0, 'emphasis', 'register product', 'đăng ký sản phẩm'),
   m('app', 'store', 0, 'default', 'save record', 'lưu hồ sơ'),
-  m('store', 'app', 0, 'dashed', 'event · LOCAL', 'sự kiện · LOCAL'),
+  m('store', 'app', 0, 'dashed', 'event · local', 'sự kiện chưa neo'),
 
   m('user', 'app', 1, 'emphasis', 'anchor event', 'neo sự kiện'),
   m('app', 'arc', 1, 'default', 'simulate anchorEvent', 'mô phỏng anchorEvent'),
@@ -52,8 +52,8 @@ export const MESSAGES: Msg[] = [
   m('app', 'wallet', 1, 'security', 'ask for signature', 'yêu cầu chữ ký'),
   m('wallet', 'app', 1, 'dashed', 'signed', 'đã ký'),
   m('app', 'arc', 1, 'emphasis', 'send transaction', 'gửi giao dịch'),
-  m('arc', 'app', 1, 'dashed', 'receipt + EventAnchored', 'receipt + EventAnchored'),
-  m('app', 'store', 1, 'default', 'set CONFIRMED', 'đặt CONFIRMED'),
+  m('arc', 'app', 1, 'dashed', 'receipt + EventAnchored', 'biên nhận + EventAnchored'),
+  m('app', 'store', 1, 'default', 'set confirmed', 'đặt đã xác nhận'),
 
   m('user', 'app', 2, 'emphasis', 'verify event', 'xác minh sự kiện'),
   m('app', 'store', 2, 'default', 'read fields', 'đọc trường'),
@@ -64,7 +64,7 @@ export const MESSAGES: Msg[] = [
   m('user', 'app', 3, 'emphasis', 'share passport', 'chia sẻ passport'),
   m('app', 'link', 3, 'security', 'upload ciphertext', 'tải lên bản mã'),
   m('link', 'app', 3, 'dashed', 'short id', 'mã ngắn'),
-  m('app', 'user', 3, 'dashed', 'link /p/id#key', 'link /p/id#key'),
+  m('app', 'user', 3, 'dashed', 'link /p/id#key', 'liên kết rút gọn'),
   m('viewer', 'link', 3, 'default', 'open /p/id', 'mở /p/id'),
   m('link', 'viewer', 3, 'dashed', 'ciphertext', 'bản mã'),
   m('viewer', 'arc', 3, 'default', 'read fingerprints', 'đọc dấu vân tay'),

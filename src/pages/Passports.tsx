@@ -4,16 +4,26 @@ import { ExternalLink, Share2 } from 'lucide-react'
 import { useT } from '@/i18n'
 import ProductIcon from '@/components/ProductIcon'
 import { decodePassport } from '@/lib/passport'
+import { loadShortShare } from '@/lib/shortlink'
 import { useRecords } from '@/lib/useRecords'
 
-function extractHash(input: string): string {
+/** Works out where a pasted passport link points: a short link (/p/id#key) or a full one (/passport#data). */
+function parseLink(input: string): { kind: 'short'; id: string; key: string } | { kind: 'long'; data: string } | null {
   const v = input.trim()
+  if (!v) return null
+  let path = ''
+  let hash = ''
   try {
-    const u = new URL(v)
-    return u.hash.replace(/^#/, '')
+    const u = new URL(v, 'https://openwarranty.invalid')
+    path = u.pathname
+    hash = u.hash.replace(/^#/, '')
   } catch {
-    return v.replace(/^#/, '')
+    hash = v.replace(/^#/, '')
   }
+  const m = path.match(/^\/p\/([A-Za-z0-9]{4,32})\/?$/)
+  if (m && hash) return { kind: 'short', id: m[1], key: hash }
+  if (hash) return { kind: 'long', data: hash }
+  return null
 }
 
 export default function Passports() {
@@ -26,13 +36,21 @@ export default function Passports() {
 
   const open = async (e: FormEvent) => {
     e.preventDefault()
-    const hash = extractHash(link)
-    if (!hash) return
+    const target = parseLink(link)
+    if (!target) {
+      setError(true)
+      return
+    }
     setBusy(true)
     setError(false)
     try {
-      await decodePassport(hash)
-      void navigate(`/passport#${hash}`)
+      if (target.kind === 'short') {
+        await loadShortShare(target.id, target.key)
+        void navigate(`/p/${target.id}#${target.key}`)
+      } else {
+        await decodePassport(target.data)
+        void navigate(`/passport#${target.data}`)
+      }
     } catch {
       setError(true)
     } finally {

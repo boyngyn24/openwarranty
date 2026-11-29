@@ -10,11 +10,11 @@ export default function TypeLegend({ types = ALL }: { types?: FlowType[] }) {
   const { lang } = useT()
   const ft = FLOW_TEXT[lang]
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1" style={{ fontFamily: MONO }}>
-      <span className="text-xs font-bold">{STAGE_UI[lang].legend}</span>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1" style={{ fontFamily: MONO }}>
+      <span className="text-[11px] font-bold">{STAGE_UI[lang].legend}</span>
       {types.map((k) => (
-        <span key={k} className="flex items-center gap-2 text-[11px]" style={{ color: 'var(--fs-muted)' }}>
-          <span className="h-3.5 w-5 rounded-[5px] border-2" style={{ borderColor: typeStroke(k), background: typeFill(k) }} />
+        <span key={k} className="flex items-center gap-1.5 text-[10px]" style={{ color: 'var(--fs-muted)' }}>
+          <span className="h-3 w-4 rounded-[4px] border-[1.5px]" style={{ borderColor: typeStroke(k), background: typeFill(k) }} />
           {ft.legend[k]}
         </span>
       ))}

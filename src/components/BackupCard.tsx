@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { useSignMessage } from 'wagmi'
 import { CloudUpload, Loader2, Lock, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react'
 import { useT } from '@/i18n'
+import { formatDateTime } from '@/lib/format'
 import type { DictKey } from '@/i18n/en'
 import { BackupError, MIN_PASSPHRASE } from '@/lib/backup'
 import {
@@ -26,7 +27,7 @@ function errorText(e: unknown, t: (k: DictKey) => string): string {
 }
 
 export default function BackupCard() {
-  const { t } = useT()
+  const { t, lang } = useT()
   const { address, kind } = useSession()
   const { signMessageAsync } = useSignMessage()
   const st = useBackupState()
@@ -97,7 +98,7 @@ export default function BackupCard() {
     if (st.status === 'needsSign') return t('bkNeedSign')
     if (st.status === 'error' && st.error) return t(`bkErr_${st.error}` as DictKey)
     if (st.status === 'dirty') return t('bkDirty')
-    if (st.lastSavedAt) return `${t('bkSaved')} · ${new Date(st.lastSavedAt).toLocaleString()}`
+    if (st.lastSavedAt) return `${t('bkSaved')} · ${formatDateTime(st.lastSavedAt, lang)}`
     return t('bkNever')
   })()
   const bad = st.status === 'conflict' || st.status === 'error' || st.status === 'needsSign'

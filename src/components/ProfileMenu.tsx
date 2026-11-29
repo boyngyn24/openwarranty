@@ -1,0 +1,139 @@
+import { useEffect, useRef, useState } from 'react'
+import { NavLink } from 'react-router-dom'
+import { useDisconnect, useReadContract } from 'wagmi'
+import { erc20Abi } from 'viem'
+import { toast } from 'sonner'
+import { Check, Copy, ExternalLink, LogOut, Settings } from 'lucide-react'
+import { useT } from '@/i18n'
+import { ARC_CHAIN_ID } from '@/contracts/registry'
+import { initialsOf } from '@/lib/format'
+import { useRecords } from '@/lib/useRecords'
+import { buildAddressExplorerUrl, getUsdc, requireChain } from '@/onchain-facts'
+import { Amount, usdcDecimalsFor } from '@/onchain-money'
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-2">
+      <dt className="shrink-0 text-xs text-ink-soft">{label}</dt>
+      <dd className="min-w-0 text-right text-xs font-semibold text-ink">{children}</dd>
+    </div>
+  )
+}
+
+/** Avatar button in the top bar. Opens the signed-in profile: who you are, which wallet, balance and sign-out. */
+export default function ProfileMenu() {
+  const { t } = useT()
+  const { address, kind, name, email, logout } = useRecords()
+  const { disconnect } = useDisconnect()
+  const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const chain = requireChain(ARC_CHAIN_ID)
+  const usdc = getUsdc(ARC_CHAIN_ID)
+
+  const { data: raw } = useReadContract({
+    address: usdc?.address as `0x${string}`,
+    abi: erc20Abi,
+    functionName: 'balanceOf',
+    args: address ? [address] : undefined,
+    chainId: ARC_CHAIN_ID,
+    query: { enabled: Boolean(open && address && usdc) },
+  })
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (root.current && !root.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  if (!address || !kind) return null
+  const google = kind === 'circle'
+  const initials = initialsOf(name, address)
+  const title = name ?? (google ? t('badgeGoogle') : t('badgeEvm'))
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address)
+      setCopied(true)
+      toast.success(t('pmCopied'))
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      toast.error(address)
+    }
+  }
+  const signOut = () => {
+    setOpen(false)
+    if (google) logout()
+    else disconnect()
+  }
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={t('pmMenu')}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-10 items-center gap-2 rounded-full bg-navy/10 py-1 pl-1 pr-3 text-xs font-bold text-navy transition hover:bg-navy/15"
+      >
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-navy text-[11px] text-white">{initials}</span>
+        <span className="hidden max-w-[140px] truncate sm:inline">{title}</span>
+      </button>
+
+      {open && (
+        <div role="dialog" aria-label={t('pmMenu')} className="absolute right-0 top-12 z-50 w-[min(92vw,22rem)] rounded-2xl border border-line bg-white p-4 shadow-xl">
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-white">{initials}</span>
+            <div className="min-w-0">
+              <div className="truncate font-display text-base font-semibold text-ink">{title}</div>
+              {email && <div className="truncate text-xs text-ink-soft">{email}</div>}
+              <span className="mt-1 inline-block rounded-full bg-navy/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-navy">
+                {google ? t('pmSignedIn') : t('badgeEvm')}
+              </span>
+            </div>
+          </div>
+
+          <h3 className="mt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-mute">{t('pmWalletTitle')}</h3>
+          <dl className="mt-1 divide-y divide-line">
+            <Row label={t('pmType')}>{google ? t('pmTypeSca') : t('pmTypeEoa')}</Row>
+            <Row label={t('pmAddress')}>
+              <span className="break-all font-mono text-[11px] font-medium">{address}</span>
+              <span className="mt-1.5 flex justify-end gap-1.5">
+                <button type="button" onClick={() => void copy()} className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-line px-2 text-[11px] font-semibold text-ink-soft hover:text-ink">
+                  {copied ? <Check size={12} /> : <Copy size={12} />} {t('pmCopy')}
+                </button>
+                <a href={buildAddressExplorerUrl(ARC_CHAIN_ID, address)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-line px-2 text-[11px] font-semibold text-ink-soft hover:text-ink">
+                  <ExternalLink size={12} /> {t('pmExplorer')}
+                </a>
+              </span>
+            </Row>
+            <Row label={t('pmNetwork')}>
+              {chain.name} · {chain.chainId}
+            </Row>
+            <Row label={t('pmBalance')}>{raw === undefined ? '…' : `${Amount.fromRaw(raw, usdcDecimalsFor(ARC_CHAIN_ID)).toFixed(2)} USDC`}</Row>
+            <Row label={t('pmGas')}>{google ? t('pmGasSponsored') : t('pmGasOwn')}</Row>
+          </dl>
+          <p className="mt-2 text-[11px] leading-snug text-ink-mute">{t('pmWorkspace')}</p>
+
+          <div className="mt-3 flex gap-2">
+            <NavLink to="/settings" onClick={() => setOpen(false)} className="btn-ghost min-h-[40px] flex-1 justify-center px-3 text-sm">
+              <Settings size={15} /> {t('navSettings')}
+            </NavLink>
+            <button type="button" onClick={signOut} className="btn-ghost min-h-[40px] flex-1 justify-center px-3 text-sm text-red-700">
+              <LogOut size={15} /> {google ? t('signOut') : t('pmDisconnect')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

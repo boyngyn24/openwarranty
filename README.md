@@ -17,7 +17,7 @@ Built with [Arc Studio](https://studio.arc.io)
 - Optional encrypted backup of your records (passphrase you choose, stored encrypted per wallet), with merge or replace restore
 - Two ways to sign in: Google (Circle creates a wallet for you, network fees sponsored, approve with a PIN) or any EVM wallet
 - A Docs tab explaining the app, its security model and how to use it
-- A Flowchart tab with three diagram views (workflow, sequence, lifecycle), dark and light themes, a Live mode that plays the app process step by step, and an activity timeline of everything you do (also shown per product)
+- A Flowchart tab with three diagram views (workflow, sequence, lifecycle), dark and light themes, a Live mode that plays the app process step by step with a 0 to 100% progress bar, a detail panel for each step, zoom, and a presentation view, and an activity timeline of everything you do (also shown per product)
 - JSON data export and a reset for demo data
 
 Arc Testnet only. No mainnet configuration, no ownership transfer in this version.

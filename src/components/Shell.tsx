@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   Wrench,
   type LucideIcon,
-  LogOut,
 } from 'lucide-react'
 import { useT } from '@/i18n'
 import type { DictKey } from '@/i18n/en'
@@ -23,7 +22,9 @@ import { ARC_CHAIN_ID } from '@/contracts/registry'
 import { requireChain } from '@/onchain-facts'
 import { useRecords } from '@/lib/useRecords'
 import { collectAlerts } from '@/lib/warranty'
+import { initialsOf } from '@/lib/format'
 import { NetworkGuard, UsdcBalance } from './NetworkGuard'
+import ProfileMenu from './ProfileMenu'
 
 interface NavItem {
   to: string
@@ -77,9 +78,6 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   )
 }
 
-function initials(address?: string) {
-  return address ? address.slice(2, 4).toUpperCase() : '··'
-}
 
 export function LangToggle() {
   const { lang, setLang, t } = useT()
@@ -101,7 +99,7 @@ export function LangToggle() {
 
 function Sidebar() {
   const { t } = useT()
-  const { address, products, kind } = useRecords()
+  const { address, products, kind, name, email } = useRecords()
   const chain = requireChain(ARC_CHAIN_ID)
   const count = products.filter((p) => !p.archived).length
   const link = ({ isActive }: { isActive: boolean }) =>
@@ -140,10 +138,16 @@ function Sidebar() {
         <SettingsIcon size={18} /> {t('navSettings')}
       </NavLink>
       <div className="mt-3 flex items-center gap-3 border-t border-line px-2 pt-4">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-navy/10 text-xs font-bold text-navy">{initials(address)}</span>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy/10 text-xs font-bold text-navy">{initialsOf(name, address)}</span>
         <div className="min-w-0 leading-tight">
-          <div className="truncate font-mono text-xs font-semibold">{address ? `${address.slice(0, 6)}…${address.slice(-4)}` : '—'}</div>
-          <div className="text-[11px] text-ink-mute">{kind === 'circle' ? t('badgeGoogle') : kind === 'evm' ? t('badgeEvm') : t('personalWorkspace')}</div>
+          {name ? (
+            <div className="truncate text-sm font-semibold">{name}</div>
+          ) : (
+            <div className="truncate font-mono text-xs font-semibold">{address ? `${address.slice(0, 6)}…${address.slice(-4)}` : '—'}</div>
+          )}
+          <div className="truncate text-[11px] text-ink-mute" title={email}>
+            {kind === 'circle' ? email ?? t('badgeGoogle') : kind === 'evm' ? t('badgeEvm') : t('personalWorkspace')}
+          </div>
         </div>
       </div>
     </aside>
@@ -155,7 +159,7 @@ function Topbar() {
   const loc = useLocation()
   const navigate = useNavigate()
   const { chainId } = useAccount()
-  const { products, address, kind, isConnected, logout } = useRecords()
+  const { products, isConnected, kind } = useRecords()
   const [q, setQ] = useState('')
   const alerts = collectAlerts(products).length
   const wrong = kind === 'evm' && chainId !== ARC_CHAIN_ID
@@ -193,26 +197,15 @@ function Topbar() {
             {alerts > 0 && <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-amber-500 px-1 text-center text-[10px] font-bold text-white">{alerts}</span>}
           </NavLink>
           <LangToggle />
-          {kind === 'circle' ? (
-            <>
-              <span className="hidden items-center gap-1.5 rounded-full bg-navy/10 px-2.5 py-1.5 text-xs font-bold text-navy sm:inline-flex">{t('badgeGoogle')}</span>
-              <button onClick={logout} aria-label={t('signOut')} title={t('signOut')} className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-ink-soft ring-1 ring-line hover:text-ink">
-                <LogOut size={16} />
-              </button>
-            </>
+          {isConnected ? (
+            <ProfileMenu />
           ) : (
             <ConnectKitButton.Custom>
-              {({ show, isConnected: ok }) =>
-                ok ? (
-                  <button onClick={show} aria-label={t('connectWallet')} className="flex h-10 w-10 items-center justify-center rounded-full bg-navy/10 text-xs font-bold text-navy hover:bg-navy/20">
-                    {initials(address)}
-                  </button>
-                ) : (
-                  <button onClick={show} className="btn-primary min-h-[40px] px-3.5 text-sm">
-                    {t('connectWallet')}
-                  </button>
-                )
-              }
+              {({ show }) => (
+                <button onClick={show} className="btn-primary min-h-[40px] px-3.5 text-sm">
+                  {t('connectWallet')}
+                </button>
+              )}
             </ConnectKitButton.Custom>
           )}
         </div>

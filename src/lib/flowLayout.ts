@@ -1,12 +1,12 @@
 import { EDGES, NODES, type FlowEdge, type FlowNode } from './flowDef'
 
-export const NW = 160
-export const NH = 84
-export const COLW = 246
-export const PADX = 56
-export const LANE_H = 148
-export const GAP = 42
-export const TOP = 24
+export const NW = 132
+export const NH = 60
+export const COLW = 204
+export const PADX = 44
+export const LANE_H = 116
+export const GAP = 34
+export const TOP = 20
 export const LANE_COUNT = 7
 
 export const WIDTH = PADX * 2 + 4 * COLW + NW
@@ -27,7 +27,7 @@ export function laneBand(i: number) {
 
 export function nodeBox(n: FlowNode): Box {
   const x = PADX + n.col * COLW
-  const y = laneBand(n.lane).y + 52
+  const y = laneBand(n.lane).y + 46
   return { x, y, w: NW, h: NH, cx: x + NW / 2, cy: y + NH / 2 }
 }
 
@@ -49,7 +49,7 @@ function route(edge: FlowEdge): Route {
     const right = b.col > a.col
     const sx = right ? A.x + A.w : A.x
     const ex = right ? B.x : B.x + B.w
-    return { edge, pts: [[sx, A.cy], [ex, B.cy]], label: { x: (sx + ex) / 2, y: A.cy - 9, anchor: 'middle' } }
+    return { edge, pts: [[sx, A.cy], [ex, B.cy]], label: { x: (sx + ex) / 2, y: A.cy - 7, anchor: 'middle' } }
   }
 
   const sx = A.cx + (edge.fromDx ?? 0)

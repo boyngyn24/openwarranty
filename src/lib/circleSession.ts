@@ -18,6 +18,10 @@ export const circleConfigured = Boolean(CIRCLE_APP_ID && GOOGLE_CLIENT_ID)
 export const inIframe = typeof window !== 'undefined' && window.self !== window.top
 
 export type CircleStep = 'signedOut' | 'redirecting' | 'creatingWallet' | 'ready'
+export interface CircleProfile {
+  name?: string
+  email?: string
+}
 export interface CircleWallet {
   id: string
   address: string
@@ -25,6 +29,8 @@ export interface CircleWallet {
 interface CircleState {
   step: CircleStep
   wallet?: CircleWallet
+  /** Name and email Google shared at sign-in. */
+  profile?: CircleProfile
   error?: string
   /** Short, token-free log of the sign-in steps. It survives the Google redirect and is shown to help support. */
   trace: string[]
@@ -43,7 +49,7 @@ function setCookie(name: string, value: string, seconds = TTL_SECONDS) {
 function delCookie(name: string) {
   document.cookie = `${name}=; Max-Age=0${cookieBase()}`
 }
-const SESSION_COOKIES = ['ow_userToken', 'ow_encKey', 'ow_wallet']
+const SESSION_COOKIES = ['ow_userToken', 'ow_encKey', 'ow_wallet', 'ow_profile']
 const DEVICE_COOKIES = ['ow_deviceId', 'ow_deviceToken', 'ow_deviceEncKey']
 
 /* ---------- tiny external store ---------- */
@@ -116,7 +122,13 @@ async function buildSdk(): Promise<W3SSdk> {
       setState({ step: 'signedOut', error: e.message || 'login failed' })
       return
     }
-    const r = result as { userToken?: string; encryptionKey?: string }
+    const r = result as { userToken?: string; encryptionKey?: string; oAuthInfo?: { socialUserInfo?: CircleProfile } }
+    const info = r?.oAuthInfo?.socialUserInfo
+    if (info?.name || info?.email) {
+      const profile: CircleProfile = { name: info.name, email: info.email }
+      setCookie('ow_profile', JSON.stringify(profile))
+      setState({ profile })
+    }
     trace(`login callback ok userToken=${r?.userToken ? 'yes' : 'no'} encryptionKey=${r?.encryptionKey ? 'yes' : 'no'}`)
     if (!r?.userToken || !r?.encryptionKey) {
       setState({ step: 'signedOut', error: 'login returned no token' })
@@ -142,10 +154,14 @@ async function buildSdk(): Promise<W3SSdk> {
     },
     onLoginComplete,
   )
-  // Establishes the iframe session with Circle; execute() fails silently without it.
-  const id = await instance.getDeviceId()
+  // The SDK shares ONE hidden iframe. Asking for a device id re-points it, which would cancel the token
+  // verification that starts by itself when we come back from Google. So only ask when we truly have none.
+  let id = getCookie('ow_deviceId')
+  if (!id && !window.location.hash) {
+    id = await instance.getDeviceId()
+    if (id) setCookie('ow_deviceId', id, 30 * 24 * 3600)
+  }
   trace(`sdk ready, deviceId ${id ? 'yes' : 'no'}`)
-  if (id) setCookie('ow_deviceId', id, 30 * 24 * 3600)
   return instance
 }
 
@@ -157,11 +173,22 @@ export async function bootCircle(): Promise<void> {
   try {
     sdk = await buildSdk()
     const wallet = readWallet()
+    const profile = readProfile()
+    if (profile) setState({ profile })
     if (getCookie('ow_userToken') && wallet) setState({ step: 'ready', wallet })
     else if (getCookie('ow_userToken')) void ensureWallet()
   } catch (e) {
     trace(`sdk failed: ${(e as Error).message}`)
     setState({ error: (e as Error).message || 'sdk failed' })
+  }
+}
+
+function readProfile(): CircleProfile | undefined {
+  try {
+    const p = JSON.parse(getCookie('ow_profile') || 'null') as CircleProfile | null
+    return p && (p.name || p.email) ? { name: p.name, email: p.email } : undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -259,7 +286,7 @@ export async function ensureWallet(): Promise<void> {
 export function circleLogout() {
   SESSION_COOKIES.forEach(delCookie)
   DEVICE_COOKIES.filter((c) => c !== 'ow_deviceId').forEach(delCookie)
-  setState({ step: 'signedOut', wallet: undefined, error: undefined })
+  setState({ step: 'signedOut', wallet: undefined, profile: undefined, error: undefined })
 }
 
 export interface AnchorArgs {
@@ -289,11 +316,14 @@ export async function circleAnchor(args: AnchorArgs, onStage?: (s: 'pin' | 'send
   onStage?.('sending')
   const tx = await waitForSuccessfulTransaction(
     async () => {
-      const r = await api<{ found: boolean; state?: string; txHash?: string }>('transaction', {
+      const r = await api<{ found: boolean; state?: string; txHash?: string; errorReason?: string; errorDetails?: string }>('transaction', {
         userToken,
         walletId: wallet.id,
         refId,
       })
+      if (r.found && (r.state === 'FAILED' || r.state === 'DENIED' || r.state === 'CANCELLED')) {
+        throw new CircleApiError(`Circle transaction ${r.state}${r.errorReason ? `: ${r.errorReason}` : ''}${r.errorDetails ? ` (${r.errorDetails})` : ''}`)
+      }
       return r
     },
     (r) => (r.found ? r.state : undefined),

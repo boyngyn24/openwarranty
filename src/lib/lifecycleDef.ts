@@ -37,22 +37,22 @@ export const PANELS: { machine: Machine; y: number; h: number; title: L }[] = [
 const l = (en: string, vi: string): L => ({ en, vi })
 
 export const STATES: LState[] = [
-  { id: 'local', machine: 'anchor', type: 'external', x: 170, y: 200, label: l('LOCAL', 'LOCAL'), sub: l('saved in browser', 'lưu trong trình duyệt') },
-  { id: 'pending', machine: 'anchor', type: 'action', x: 480, y: 200, label: l('PENDING', 'PENDING'), sub: l('waiting for receipt', 'chờ receipt') },
-  { id: 'confirmed', machine: 'anchor', type: 'logic', x: 850, y: 150, label: l('CONFIRMED', 'CONFIRMED'), sub: l('receipt + log match', 'receipt + log khớp') },
-  { id: 'failed', machine: 'anchor', type: 'policy', x: 850, y: 270, label: l('FAILED', 'FAILED'), sub: l('revert or no log', 'revert hoặc thiếu log') },
+  { id: 'local', machine: 'anchor', type: 'external', x: 170, y: 200, label: l('Local', 'Chưa neo'), sub: l('saved in browser', 'lưu trong trình duyệt') },
+  { id: 'pending', machine: 'anchor', type: 'action', x: 480, y: 200, label: l('Pending', 'Đang chờ'), sub: l('waiting for receipt', 'chờ biên nhận') },
+  { id: 'confirmed', machine: 'anchor', type: 'logic', x: 850, y: 150, label: l('Confirmed', 'Đã xác nhận'), sub: l('receipt + log match', 'biên nhận + nhật ký khớp') },
+  { id: 'failed', machine: 'anchor', type: 'policy', x: 850, y: 270, label: l('Failed', 'Thất bại'), sub: l('revert or no log', 'giao dịch bị từ chối') },
 
   { id: 'none', machine: 'warranty', type: 'external', x: 120, y: 520, label: l('No warranty', 'Chưa có'), sub: l('nothing recorded', 'chưa ghi nhận') },
   { id: 'active', machine: 'warranty', type: 'logic', x: 322, y: 520, label: l('Active', 'Còn hạn'), sub: l('end date ahead', 'chưa tới ngày hết hạn') },
   { id: 'expiring', machine: 'warranty', type: 'action', x: 524, y: 520, label: l('Expiring', 'Sắp hết'), sub: l('in reminder window', 'trong khoảng nhắc hạn') },
   { id: 'expired', machine: 'warranty', type: 'policy', x: 726, y: 520, label: l('Expired', 'Hết hạn'), sub: l('end date passed', 'đã qua ngày hết hạn') },
-  { id: 'archived', machine: 'warranty', type: 'context', x: 940, y: 520, label: l('Archived', 'Lưu trữ'), sub: l('PRODUCT_ARCHIVED', 'PRODUCT_ARCHIVED') },
+  { id: 'archived', machine: 'warranty', type: 'context', x: 940, y: 520, label: l('Archived', 'Lưu trữ'), sub: l('archive event', 'sự kiện lưu trữ') },
 ]
 
 export const TRANSITIONS: LTrans[] = [
   { id: 't1', machine: 'anchor', from: 'local', to: 'pending', pts: [[238, 200], [412, 200]], label: l('sign + send', 'ký + gửi'), lx: 325, ly: 191, variant: 'emphasis' },
-  { id: 't2', machine: 'anchor', from: 'pending', to: 'confirmed', pts: [[548, 190], [700, 190], [700, 150], [782, 150]], label: l('receipt + log match', 'receipt + log khớp'), lx: 624, ly: 182, variant: 'emphasis' },
-  { id: 't3', machine: 'anchor', from: 'pending', to: 'failed', pts: [[548, 212], [700, 212], [700, 270], [782, 270]], label: l('revert / no log', 'revert / thiếu log'), lx: 624, ly: 232, variant: 'exception' },
+  { id: 't2', machine: 'anchor', from: 'pending', to: 'confirmed', pts: [[548, 190], [700, 190], [700, 150], [782, 150]], label: l('receipt + log match', 'biên nhận khớp'), lx: 624, ly: 182, variant: 'emphasis' },
+  { id: 't3', machine: 'anchor', from: 'pending', to: 'failed', pts: [[548, 212], [700, 212], [700, 270], [782, 270]], label: l('revert / no log', 'bị từ chối'), lx: 624, ly: 232, variant: 'exception' },
   { id: 't4', machine: 'anchor', from: 'pending', to: 'local', pts: [[444, 229], [444, 306], [204, 306], [204, 229]], label: l('signature rejected', 'từ chối chữ ký'), lx: 324, ly: 300, variant: 'default' },
   { id: 't5', machine: 'anchor', from: 'failed', to: 'pending', pts: [[850, 299], [850, 322], [510, 322], [510, 229]], label: l('retry', 'thử lại'), lx: 680, ly: 316, variant: 'info' },
 

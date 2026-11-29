@@ -1,8 +1,9 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useT } from '@/i18n'
 import { INITIAL, PANELS, SCRIPT, STATES, SH, SW, TRANSITIONS, type Machine } from '@/lib/lifecycleDef'
 import { MONO, VARIANT_STYLE, typeFill, typeStroke, type Variant } from '@/lib/flowTheme'
 import { toPath } from '@/lib/flowLayout'
+import { followInBox } from '@/lib/flowScroll'
 
 export const LIFECYCLE_STEPS = SCRIPT.length
 
@@ -17,7 +18,7 @@ export function lifecycleCaption(step: number, lang: 'en' | 'vi'): string {
   return `${panel?.title[lang] ?? ''}: ${byState.get(t.from)?.label[lang]} → ${byState.get(t.to)?.label[lang]} (${t.label[lang]})`
 }
 
-export default function LifecycleDiagram({ live, step }: { live: boolean; step: number }) {
+export default function LifecycleDiagram({ live, step, fit }: { live: boolean; step: number; fit: boolean }) {
   const { lang } = useT()
 
   const current = useMemo(() => {
@@ -33,8 +34,12 @@ export default function LifecycleDiagram({ live, step }: { live: boolean; step: 
   const activeId = live ? SCRIPT[step] : null
   const seen = useMemo(() => new Set(live ? SCRIPT.slice(0, step + 1) : []), [live, step])
 
+  useEffect(() => {
+    if (live && !fit) followInBox(activeId ? `lc-tr-${activeId}` : null)
+  }, [live, fit, activeId])
+
   return (
-    <svg viewBox="0 0 1080 650" className="block h-auto w-full min-w-[820px]" role="img" aria-label={PANELS.map((p) => p.title[lang]).join(', ')}>
+    <svg viewBox="0 0 1080 650" className={fit ? 'block h-full w-full' : 'block h-auto w-full'} role="img" aria-label={PANELS.map((p) => p.title[lang]).join(', ')}>
       <defs>
         {VARIANTS.map((v) => (
           <marker key={v} id={`lc-arrow-${v}`} markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -60,7 +65,7 @@ export default function LifecycleDiagram({ live, step }: { live: boolean; step: 
         const w = label.length * 7 + 12
         const d = toPath(t.pts, 14)
         return (
-          <g key={t.id} opacity={opacity} style={{ transition: 'opacity 400ms ease' }}>
+          <g key={t.id} id={`lc-tr-${t.id}`} opacity={opacity} style={{ transition: 'opacity 400ms ease' }}>
             <path d={d} fill="none" strokeWidth={active ? st.width + 1.2 : st.width} strokeDasharray={st.dash} strokeLinecap="round" markerEnd={`url(#lc-arrow-${t.variant})`} style={{ stroke: st.stroke }} />
             <rect x={t.lx - w / 2} y={t.ly - 12} width={w} height={18} rx={6} fillOpacity={0.92} style={{ fill: 'var(--fs-mask)' }} />
             <text x={t.lx} y={t.ly} textAnchor="middle" fontFamily={MONO} fontSize={11} fontWeight={600} style={{ fill: t.variant === 'default' ? 'var(--fs-muted)' : st.stroke }}>

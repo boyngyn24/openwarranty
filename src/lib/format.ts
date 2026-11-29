@@ -45,3 +45,10 @@ export function displayValue(key: string, value: string, tx: Tx, lang: string): 
   if (HASH_FIELDS.has(key)) return value.split(',').map((h) => shortHex(`0x${h}`, 6, 4)).join(', ')
   return value
 }
+
+/** Two letters for an avatar: from a name when there is one, otherwise from the wallet address. */
+export function initialsOf(name?: string, address?: string): string {
+  const words = name?.trim().split(/\s+/).filter(Boolean) ?? []
+  if (words.length > 0) return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 2)).toUpperCase()
+  return address ? address.slice(2, 4).toUpperCase() : '··'
+}

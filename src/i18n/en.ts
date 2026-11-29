@@ -525,6 +525,23 @@ const en = {
   act_backup_saved: 'Backup saved',
   act_backup_restored: 'Backup restored',
   googleDebug: 'Technical details',
+  pmSignedIn: 'Signed in with Google',
+  pmWalletTitle: 'Wallet',
+  pmAddress: 'Address',
+  pmType: 'Account type',
+  pmTypeSca: 'Smart account (managed by Circle)',
+  pmTypeEoa: 'Wallet you control',
+  pmNetwork: 'Network',
+  pmBalance: 'USDC balance',
+  pmGas: 'Network fees',
+  pmGasSponsored: 'Sponsored: anchoring needs no USDC',
+  pmGasOwn: 'You pay in test USDC',
+  pmCopy: 'Copy address',
+  pmCopied: 'Address copied',
+  pmExplorer: 'View on explorer',
+  pmDisconnect: 'Disconnect wallet',
+  pmMenu: 'Account menu',
+  pmWorkspace: 'This wallet address is your workspace: records are stored per address.',
 }
 
 export default en

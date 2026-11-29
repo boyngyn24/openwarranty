@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useT } from '@/i18n'
 import { MESSAGES, PARTICIPANTS, SEGMENTS, type MsgVariant } from '@/lib/seqDef'
+import { followInBox } from '@/lib/flowScroll'
 import { MONO, typeFill, typeStroke } from '@/lib/flowTheme'
 
 export const SEQ_STEPS = MESSAGES.length
@@ -59,7 +60,10 @@ export function seqCaption(step: number, lang: 'en' | 'vi'): string {
   return `${SEGMENTS[m.segment][lang]}: ${from} → ${to}: ${m.label[lang]}`
 }
 
-export default function SequenceDiagram({ live, step }: { live: boolean; step: number }) {
+export default function SequenceDiagram({ live, step, fit }: { live: boolean; step: number; fit: boolean }) {
+  useEffect(() => {
+    if (live && !fit) followInBox(`sq-msg-${step}`)
+  }, [live, fit, step])
   const { lang } = useT()
   const { segs, placed, bottom } = LAYOUT
 
@@ -81,7 +85,7 @@ export default function SequenceDiagram({ live, step }: { live: boolean; step: n
   const markerIds: MsgVariant[] = ['default', 'emphasis', 'security', 'dashed']
 
   return (
-    <svg viewBox={`0 0 ${W} ${HEIGHT}`} className="block h-auto w-full min-w-[820px]" role="img" aria-label={SEGMENTS.map((s) => s[lang]).join(', ')}>
+    <svg viewBox={`0 0 ${W} ${HEIGHT}`} className={fit ? 'block h-full w-full' : 'block h-auto w-full'} role="img" aria-label={SEGMENTS.map((s) => s[lang]).join(', ')}>
       <defs>
         {markerIds.map((v) => (
           <marker key={v} id={`sq-arrow-${v}`} markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -124,7 +128,7 @@ export default function SequenceDiagram({ live, step }: { live: boolean; step: n
         const opacity = !live || i <= step ? 1 : 0.14
         const d = `M ${sx} ${y} L ${ex} ${y}`
         return (
-          <g key={i} opacity={opacity} style={{ transition: 'opacity 400ms ease' }}>
+          <g key={i} id={`sq-msg-${i}`} opacity={opacity} style={{ transition: 'opacity 400ms ease' }}>
             <path d={d} fill="none" strokeWidth={active ? st.width + 1 : st.width} strokeDasharray={st.dash} markerEnd={`url(#sq-arrow-${m.variant})`} style={{ stroke: st.stroke }} />
             <rect x={mid - w / 2} y={y - 21} width={w} height={17} rx={4} style={{ fill: 'var(--fs-mask)' }} />
             <text x={mid} y={y - 9} textAnchor="middle" fontSize={11} fontWeight={m.variant === 'emphasis' ? 600 : 500} style={{ fill: st.text }}>

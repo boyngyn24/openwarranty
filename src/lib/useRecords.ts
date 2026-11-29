@@ -5,8 +5,8 @@ import { useWallet } from './store'
 
 /** Records for the connected wallet address (the record controller), plus a bound activity logger. */
 export function useRecords() {
-  const { address, isConnected, kind, logout } = useSession()
+  const { address, isConnected, kind, logout, name, email } = useSession()
   const wallet = useWallet(address)
   const log = useCallback((entry: ActivityInput) => logActivity(address, entry), [address])
-  return { address, isConnected, kind, logout, log, ...wallet }
+  return { address, isConnected, kind, logout, name, email, log, ...wallet }
 }

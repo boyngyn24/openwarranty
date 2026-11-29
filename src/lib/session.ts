@@ -10,6 +10,9 @@ export interface Session {
   kind: SessionKind | null
   /** The record controller: the Google (SCA) wallet or the connected EVM wallet. */
   address: Address | undefined
+  /** Google name (or the part of the email before @) for a Google wallet. */
+  name?: string
+  email?: string
   isConnected: boolean
   logout: () => void
 }
@@ -22,7 +25,9 @@ export function useSession(): Session {
   const { address: evmAddress } = useAccount()
   const circle = useCircleSession()
   if (circle.step === 'ready' && circle.wallet) {
-    return { kind: 'circle', address: circle.wallet.address as Address, isConnected: true, logout: circleLogout }
+    const email = circle.profile?.email
+    const name = circle.profile?.name || email?.split('@')[0]
+    return { kind: 'circle', address: circle.wallet.address as Address, name, email, isConnected: true, logout: circleLogout }
   }
   return { kind: evmAddress ? 'evm' : null, address: evmAddress, isConnected: Boolean(evmAddress), logout: () => undefined }
 }
