@@ -20,6 +20,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ConnectKitProvider } from 'connectkit'
 import { Toaster } from 'sonner'
 import { BrowserRouter } from 'react-router-dom'
+import { Analytics } from '@vercel/analytics/react'
 import { I18nProvider } from './i18n'
 import { config } from './config'
 import App from './App'
@@ -91,6 +92,7 @@ createRoot(document.getElementById('root')!).render(
           </I18nProvider>
           <StudioWatermark />
           <Toaster position="top-center" />
+          <Analytics />
         </ConnectKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
