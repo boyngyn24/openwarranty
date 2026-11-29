@@ -1,0 +1,323 @@
+{
+  "contractAddress": "0xa08a0958a4989b7bf66186a9cad467c2695f550d",
+  "network": "ARC-TESTNET",
+  "deployerWalletId": "3c2464b2-8369-52e2-a782-800bbeca5396",
+  "contract_code_path": "/home/user/app/contracts/OpenWarrantyRegistry.sol",
+  "contract_compiled_code_path": "/home/user/app/contracts/out/OpenWarrantyRegistry.sol/OpenWarrantyRegistry.json",
+  "contract_network_and_links": {
+    "Arc Testnet": "https://explorer.testnet.arc.io/address/0xa08a0958a4989b7bf66186a9cad467c2695f550d"
+  },
+  "contract_deployments": [
+    {
+      "chain": "Arc Testnet",
+      "address": "0xa08a0958a4989b7bf66186a9cad467c2695f550d",
+      "explorerUrl": "https://explorer.testnet.arc.io/address/0xa08a0958a4989b7bf66186a9cad467c2695f550d",
+      "txHash": "0x795399b55ccd6a14c33ea2fa03213cbf8395e179326fb3f633432ae30501aba9",
+      "deployedAt": "2026-11-24T06:03:54.387Z"
+    }
+  ],
+  "abi": [
+    {
+      "type": "function",
+      "name": "anchorEvent",
+      "inputs": [
+        {
+          "name": "productKey",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        },
+        {
+          "name": "eventKey",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        },
+        {
+          "name": "commitment",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        },
+        {
+          "name": "prevEventKey",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        },
+        {
+          "name": "version",
+          "type": "uint32",
+          "internalType": "uint32"
+        },
+        {
+          "name": "eventType",
+          "type": "uint8",
+          "internalType": "uint8"
+        }
+      ],
+      "outputs": [],
+      "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
+      "name": "controllerOf",
+      "inputs": [
+        {
+          "name": "productKey",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "eventCountOf",
+      "inputs": [
+        {
+          "name": "productKey",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint32",
+          "internalType": "uint32"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "getEvent",
+      "inputs": [
+        {
+          "name": "eventKey",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "",
+          "type": "tuple",
+          "internalType": "struct OpenWarrantyRegistry.AnchoredEvent",
+          "components": [
+            {
+              "name": "productKey",
+              "type": "bytes32",
+              "internalType": "bytes32"
+            },
+            {
+              "name": "commitment",
+              "type": "bytes32",
+              "internalType": "bytes32"
+            },
+            {
+              "name": "prevEventKey",
+              "type": "bytes32",
+              "internalType": "bytes32"
+            },
+            {
+              "name": "version",
+              "type": "uint32",
+              "internalType": "uint32"
+            },
+            {
+              "name": "eventType",
+              "type": "uint8",
+              "internalType": "uint8"
+            },
+            {
+              "name": "anchoredAt",
+              "type": "uint64",
+              "internalType": "uint64"
+            },
+            {
+              "name": "controller",
+              "type": "address",
+              "internalType": "address"
+            }
+          ]
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "lastEventKeyOf",
+      "inputs": [
+        {
+          "name": "productKey",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "event",
+      "name": "EventAnchored",
+      "inputs": [
+        {
+          "name": "productKey",
+          "type": "bytes32",
+          "indexed": true,
+          "internalType": "bytes32"
+        },
+        {
+          "name": "eventKey",
+          "type": "bytes32",
+          "indexed": true,
+          "internalType": "bytes32"
+        },
+        {
+          "name": "commitment",
+          "type": "bytes32",
+          "indexed": false,
+          "internalType": "bytes32"
+        },
+        {
+          "name": "prevEventKey",
+          "type": "bytes32",
+          "indexed": false,
+          "internalType": "bytes32"
+        },
+        {
+          "name": "version",
+          "type": "uint32",
+          "indexed": false,
+          "internalType": "uint32"
+        },
+        {
+          "name": "eventType",
+          "type": "uint8",
+          "indexed": false,
+          "internalType": "uint8"
+        },
+        {
+          "name": "controller",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        },
+        {
+          "name": "timestamp",
+          "type": "uint64",
+          "indexed": false,
+          "internalType": "uint64"
+        }
+      ],
+      "anonymous": false
+    },
+    {
+      "type": "error",
+      "name": "EventAlreadyExists",
+      "inputs": [
+        {
+          "name": "eventKey",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "EventCountOverflow",
+      "inputs": [
+        {
+          "name": "productKey",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "InvalidEventType",
+      "inputs": [
+        {
+          "name": "eventType",
+          "type": "uint8",
+          "internalType": "uint8"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "InvalidPreviousEventKey",
+      "inputs": [
+        {
+          "name": "expected",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        },
+        {
+          "name": "supplied",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "InvalidVersion",
+      "inputs": [
+        {
+          "name": "expected",
+          "type": "uint32",
+          "internalType": "uint32"
+        },
+        {
+          "name": "supplied",
+          "type": "uint32",
+          "internalType": "uint32"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "UnauthorizedController",
+      "inputs": [
+        {
+          "name": "caller",
+          "type": "address",
+          "internalType": "address"
+        },
+        {
+          "name": "controller",
+          "type": "address",
+          "internalType": "address"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "ZeroCommitment",
+      "inputs": []
+    },
+    {
+      "type": "error",
+      "name": "ZeroEventKey",
+      "inputs": []
+    },
+    {
+      "type": "error",
+      "name": "ZeroProductKey",
+      "inputs": []
+    }
+  ]
+}

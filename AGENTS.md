@@ -1,0 +1,56 @@
+# OpenWarranty
+
+> Built with Arc Studio
+
+Personal warranty manager for electronics (Vietnam-first), evolving toward an open product passport. Arc Testnet only (chain 5042002). Bilingual UI (vi/en).
+
+## Decisions
+
+- Record controller = connected wallet address. Data lives in `localStorage` under `openwarranty:v1:<address>`. Not legal ownership.
+- Files: metadata and SHA-256 only, never uploaded.
+- Evidence labels: `USER_REPORTED`, `DOCUMENT_SUPPORTED`; `ISSUER_VERIFIED` is reserved and unused.
+- Lifecycle events are append-only (`src/lib/records.ts`). Corrections and warranty updates add events with `supersedes`.
+- Commitment (`src/lib/commitment.ts`): per-field salted leaves `keccak256(eventKey, field, value, fieldSalt)`, fields sorted by name, `commitment = keccak256(concat(leaves))`. Field salt derives from a private per-event master salt.
+- Anchoring (`src/lib/anchor.ts`): user signs `anchorEvent` on the registry. UI shows CONFIRMED only after receipt success and a matching `EventAnchored` log from the registry address. Events anchor strictly in order (contract enforces version and previous key).
+- Verify (`src/lib/verify.ts`): reads `getEvent` and compares commitment and metadata.
+- Passport: `/passport#<base64url deflate JSON>`. Revealed fields carry salts; hidden fields carry leaf hashes. The fragment can exceed 1000 characters with many hidden fields.
+- Activity log (`src/lib/activity.ts`, per wallet in `localStorage`): every user action (register, warranty, repair, document, correction, archive, reminders, anchor submit/confirm/fail/cancel, verify, share, export, reset) calls `log()` from `useRecords()` or `logActivity()`. The `/flow` page (`src/pages/Flowchart.tsx`) has three views (Workflow, Sequence, Lifecycle) inside a themed stage (`src/components/flow/FlowStage.tsx`: Dark/Light, Live/Still, Present). Live plays the app process step by step (workflow order in `LIVE_ORDER` in `flowDef.ts`, sequence messages in `src/lib/seqDef.ts`, state machines in `src/lib/lifecycleDef.ts`); Still shows everything. The workflow view is a swimlane diagram in the style of Archify workflow diagrams: steps and arrows are data in `src/lib/flowDef.ts` (lanes, node columns, edges), geometry in `src/lib/flowLayout.ts`, bilingual text in `src/lib/flowText.ts`, rendering in `src/components/FlowDiagram.tsx`. Steps map to activity kinds. To add a step, add it to `flowDef.ts` and both languages in `flowText.ts`, then check no edge crosses a node. New actions must log an entry and add an `act_*` i18n key.
+- Short share links: `server/index.ts` (run `bun run server`, port 3001, proxied at `/api` in `vite.config.ts`) stores AES-GCM ciphertext only, in `data/shares.json`. The browser (`src/lib/shortlink.ts`) encrypts and keeps the key in the link `#fragment`. Link shape `/p/<id>#<key>`. If the service is unreachable ShareTab falls back to the long `/passport#<payload>` link. The shared page shows essential fields (`ESSENTIAL_FIELDS` in `src/lib/passport.ts`) and puts the rest in a Details modal.
+- Ownership transfer, issuer attestations, relayers and mainnet are out of scope.
+
+## Deployed contracts
+
+- OpenWarrantyRegistry on Arc Testnet: `0xa08a0958a4989b7bf66186a9cad467c2695f550d`
+  - Deploy tx: `0x795399b55ccd6a14c33ea2fa03213cbf8395e179326fb3f633432ae30501aba9`
+  - Address is in `.env` as `VITE_REGISTRY_ADDRESS`; ABI in `src/contracts/registry.ts`.
+
+## Sign-in
+
+- `useSession()` (`src/lib/session.ts`) is the single source of the account address: a Google wallet (Circle user-controlled SCA on ARC-TESTNET) wins when signed in, otherwise the connected EVM wallet.
+- Google flow lives in `src/lib/circleSession.ts` and the server routes in `server/circle.ts` (`/circle/*`). The server only builds `anchorEvent` challenges for the registry contract.
+- Needs `CIRCLE_API_KEY` (server), `VITE_CIRCLE_APP_ID`, `VITE_GOOGLE_CLIENT_ID`. Google OAuth cannot run in the preview iframe, and the preview URL only loads inside Arc Studio, so Google sign-in is only testable on a public deployment (set `VITE_PUBLIC_APP_URL` to show an Open button in the preview).
+
+## Backend
+
+- One request handler (`supabase/functions/_shared/router.ts`) serves `/shares`, `/circle/*`, `/backup/*`. `server/index.ts` wraps it for local dev (file stores); `supabase/functions/api/index.ts` wraps it for Supabase (Postgres stores).
+- Deploy: `bun run scripts/deploy-supabase.ts [migrate|secrets|function|all]` (uses the Management API, needs `SUPABASE_ACCESS_TOKEN`). Tests: `API_TEST_BASE=supabase bun run scripts/test-api.ts`, `VITE_API_BASE=... bun run scripts/test-backup.ts`.
+- Supabase project ref is derived from `VITE_SUPABASE_URL` (the `SUPABASE_PROJECT_REF` value is not used).
+- Preview runs against the deployed function through the Vite proxy when `API_PROXY_TARGET` is set in `.env`.
+- Backups: encrypted in the browser (`src/lib/backup.ts`), state machine in `src/lib/backupState.ts`, UI in `src/components/BackupCard.tsx`. Auto-save is blocked until an existing backup is restored or overwritten (`synced`).
+- Gotcha: the Edge gateway answers 503 if a function replies without reading a large body, so `readJson` drains bodies up to 4 MB.
+
+## Key files
+
+- `contracts/OpenWarrantyRegistry.sol`: registry (no admin, no upgrade, no personal data)
+- `src/lib/`: types, records, store, commitment, anchor, verify, passport, export, warranty
+- `src/pages/`, `src/components/`: UI
+- `src/i18n/`: `en.ts` is the source of keys, `vi.ts` must match
+
+## Run
+
+```bash
+bun run dev
+bun run check
+```
+
+Share links must be built with `getShareBase()` from `src/lib/share.ts`.

@@ -1,0 +1,41 @@
+import { useEffect } from 'react'
+import { useAccount } from 'wagmi'
+import type { Address } from 'viem'
+import { backupAddress, lockBackup } from './backupState'
+import { bootCircle, circleLogout, useCircleSession } from './circleSession'
+
+export type SessionKind = 'evm' | 'circle'
+
+export interface Session {
+  kind: SessionKind | null
+  /** The record controller: the Google (SCA) wallet or the connected EVM wallet. */
+  address: Address | undefined
+  isConnected: boolean
+  logout: () => void
+}
+
+/**
+ * One account for the whole app. A Google wallet wins when signed in; otherwise the connected EVM wallet is used.
+ * The two have different addresses, so they hold separate workspaces.
+ */
+export function useSession(): Session {
+  const { address: evmAddress } = useAccount()
+  const circle = useCircleSession()
+  if (circle.step === 'ready' && circle.wallet) {
+    return { kind: 'circle', address: circle.wallet.address as Address, isConnected: true, logout: circleLogout }
+  }
+  return { kind: evmAddress ? 'evm' : null, address: evmAddress, isConnected: Boolean(evmAddress), logout: () => undefined }
+}
+
+/** Mount once near the app root: restores a Google session or finishes the OAuth redirect. */
+export function useBootSession() {
+  const { address } = useSession()
+  useEffect(() => {
+    void bootCircle()
+  }, [])
+  // the backup key belongs to one wallet: drop it on sign-out or when the wallet changes
+  useEffect(() => {
+    const open = backupAddress()
+    if (open && open.toLowerCase() !== address?.toLowerCase()) lockBackup()
+  }, [address])
+}

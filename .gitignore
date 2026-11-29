@@ -1,0 +1,11 @@
+
+# local share store
+data/
+.env
+.env.*
+node_modules/
+dist/
+traces.jsonl
+console.jsonl
+.circle/
+!.env.example

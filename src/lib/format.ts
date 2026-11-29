@@ -1,0 +1,47 @@
+import type { DictKey } from '@/i18n/en'
+
+type Tx = (key: string) => string
+
+export function shortHex(h: string, head = 6, tail = 4): string {
+  if (!h) return ''
+  return h.length <= head + tail + 2 ? h : `${h.slice(0, head + 2)}…${h.slice(-tail)}`
+}
+
+export function formatDateTime(ms: number, lang: string): string {
+  return new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(ms)
+}
+
+export function formatDate(d: string, lang: string): string {
+  if (!d) return '—'
+  const t = Date.parse(`${d}T00:00:00`)
+  if (Number.isNaN(t)) return d
+  return new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'medium' }).format(t)
+}
+
+export function formatMoney(amount: string, currency: string, lang: string): string {
+  if (!amount) return '—'
+  const n = Number(amount)
+  if (Number.isNaN(n)) return `${amount} ${currency}`.trim()
+  return `${new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en-US').format(n)} ${currency}`.trim()
+}
+
+const EVIDENCE_KEY: Record<string, DictKey> = {
+  USER_REPORTED: 'evUser',
+  DOCUMENT_SUPPORTED: 'evDoc',
+  ISSUER_VERIFIED: 'evIssuer',
+}
+
+const DATE_FIELDS = new Set(['purchaseDate', 'warrantyStart', 'warrantyEnd', 'repairDate', 'archivedAt'])
+const HASH_FIELDS = new Set(['receiptHashes', 'docHashes', 'docSha256'])
+
+/** Human readable value for a snapshot field. */
+export function displayValue(key: string, value: string, tx: Tx, lang: string): string {
+  if (!value) return '—'
+  if (key === 'category') return tx(`cat_${value}`)
+  if (key === 'evidence') return tx(EVIDENCE_KEY[value] ?? value)
+  if (key === 'docKind') return tx(`dk_${value}`)
+  if (key === 'field') return tx(`fl_${value}`)
+  if (DATE_FIELDS.has(key)) return formatDate(value, lang)
+  if (HASH_FIELDS.has(key)) return value.split(',').map((h) => shortHex(`0x${h}`, 6, 4)).join(', ')
+  return value
+}
