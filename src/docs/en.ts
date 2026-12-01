@@ -89,6 +89,7 @@ export const docsEn: DocSection[] = [
         rows: [
           ['Name, brand, model, price, seller, notes', 'Your browser', 'No'],
           ['Receipt and warranty card files', 'Only name, size and SHA-256 are kept. The file is never uploaded', 'No'],
+          ['Device and receipt photos', 'Kept on this device (IndexedDB). When you unlock the backup, photos are encrypted with your backup passphrase and stored on the server so another device can restore them. The server cannot view them. A photo goes into a passport only if you turn on Include cover photo', 'No'],
           ['Private salts', 'Your browser', 'No'],
           ['Short-link passport ciphertext', 'The server (Supabase), encrypted, without the key', 'No'],
           ['Records backup (optional)', 'The server (Supabase), encrypted with your passphrase, next to your wallet address', 'No'],
@@ -192,7 +193,7 @@ export const docsEn: DocSection[] = [
           'Overview: product details, purchase, reminders, corrections, archive.',
           'Warranty: view or update the warranty. Updates create a new event.',
           'Repairs: add a repair with issue, result, cost and invoice.',
-          'Documents: add document details and see the SHA-256 fingerprint.',
+          'Documents: add device photos (the first one is the cover), receipt photos and see the SHA-256 fingerprint. Tap a photo to view it larger.',
           'Timeline: lifecycle events, where you anchor and verify.',
           'Share: create a passport link.',
         ],

@@ -13,7 +13,7 @@
 import './tracing'
 import './console-capture'
 
-import { StrictMode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { WagmiProvider } from 'wagmi'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -24,6 +24,7 @@ import { I18nProvider } from './i18n'
 import { config } from './config'
 import App from './App'
 import { installShareSync } from './lib/share'
+import { useTheme } from './lib/theme'
 import './index.css'
 
 const queryClient = new QueryClient()
@@ -71,27 +72,38 @@ const StudioWatermark = () => (
 
 installShareSync()
 
+/** ConnectKit and the toasts follow the app theme. */
+function ThemedProviders({ children }: { children: ReactNode }) {
+  const { theme } = useTheme()
+  return (
+    <ConnectKitProvider
+      mode={theme}
+      customTheme={{
+        '--ck-font-family': "'DM Sans', sans-serif",
+        '--ck-primary-button-background': '#3B6EF6',
+        '--ck-primary-button-hover-background': '#5582FA',
+        '--ck-primary-button-color': '#ffffff',
+        '--ck-primary-button-border-radius': '10px',
+      }}
+    >
+      {children}
+      <StudioWatermark />
+      <Toaster position="top-center" theme={theme} />
+    </ConnectKitProvider>
+  )
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
-        <ConnectKitProvider
-          customTheme={{
-            '--ck-font-family': "'DM Sans', sans-serif",
-            '--ck-primary-button-background': '#2F5BEA',
-            '--ck-primary-button-hover-background': '#2449C4',
-            '--ck-primary-button-color': '#ffffff',
-            '--ck-primary-button-border-radius': '12px',
-          }}
-        >
+        <ThemedProviders>
           <I18nProvider>
             <BrowserRouter>
               <App />
             </BrowserRouter>
           </I18nProvider>
-          <StudioWatermark />
-          <Toaster position="top-center" />
-        </ConnectKitProvider>
+        </ThemedProviders>
       </QueryClientProvider>
     </WagmiProvider>
   </StrictMode>,

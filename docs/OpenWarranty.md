@@ -79,6 +79,8 @@ Contract còn ép thứ tự: sự kiện số 2 chỉ neo được sau sự ki�
 
 Contract **không** lưu tên, email, serial, IMEI, hóa đơn, ảnh hay nội dung tài liệu.
 
+**Ảnh:** ảnh thiết bị và hóa đơn nằm trên thiết bị của bạn. Khi bạn mở khóa bản sao lưu, ảnh được mã hóa bằng mật khẩu sao lưu rồi lưu trên máy chủ để khôi phục ở máy khác; máy chủ không xem được ảnh. Mỗi ví tối đa 300 ảnh và 50 MB, mỗi ảnh tối đa 700 KB sau khi mã hóa. Ảnh chỉ xuất hiện trong passport khi bạn bật **Kèm ảnh bìa** (ai có liên kết đều xem được, tự xóa sau 180 ngày).
+
 ### Vì sao dấu vân tay không lộ thông tin
 
 Mỗi trường dữ liệu được băm cùng một muối ngẫu nhiên riêng, nên người ngoài không thể đoán ngược giá trị (ví dụ thử các mức giá phổ biến) từ dấu vân tay công khai. Muối chỉ nằm ở trình duyệt của bạn và trong liên kết passport bạn tự tạo.
@@ -168,6 +170,10 @@ Sự kiện phải neo theo đúng thứ tự. Nếu thất bại hoặc bạn h
 Để mở một passport bạn nhận được: vào **Passport chia sẻ**, dán liên kết rồi bấm **Mở passport**.
 
 Sự kiện chưa neo sẽ hiện **Chưa neo** với người xem.
+
+### Trang Phân tích
+
+Trang **Phân tích** (mục Nền tảng) cho bạn thấy lịch sử hồ sơ đang đi đâu. Chọn khoảng 3, 6 hoặc 12 tháng ở góc trên rồi xem: tổng số bản ghi so với kỳ trước, bốn số tóm tắt, **Hành trình hồ sơ** (từ đăng ký, ghi mua hàng, ghi bảo hành, neo lên Arc, sự kiện thứ hai đến chia sẻ passport), số bản ghi trung bình mỗi thiết bị theo tháng kể từ lúc đăng ký, và bản đồ nhiệt duy trì hoạt động. Mọi số đều tính từ hồ sơ của bạn trong trình duyệt. Nút **Xuất CSV** tải các bảng này về.
 
 ### Sơ đồ quy trình và hoạt động
 

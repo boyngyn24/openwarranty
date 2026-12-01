@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useT } from '@/i18n'
+import ProductPhoto from '@/components/ProductPhoto'
 import { WarrantyBadge } from '@/components/Badges'
 import DocsTab from '@/components/tabs/DocsTab'
 import OverviewTab from '@/components/tabs/OverviewTab'
@@ -9,8 +10,7 @@ import RepairsTab from '@/components/tabs/RepairsTab'
 import ShareTab from '@/components/tabs/ShareTab'
 import WarrantyTab from '@/components/tabs/WarrantyTab'
 import Timeline from '@/components/Timeline'
-import ActivityTimeline from '@/components/ActivityTimeline'
-import { useActivity } from '@/lib/activity'
+import ProductStairs from '@/components/ProductStairs'
 import { useRecords } from '@/lib/useRecords'
 import { warrantyStatus } from '@/lib/warranty'
 
@@ -27,8 +27,7 @@ const TABS: { id: Tab; key: 'tabOverview' | 'tabWarranty' | 'tabRepairs' | 'tabD
 export default function ProductDetail() {
   const { t, tx } = useT()
   const { id } = useParams()
-  const { products, address } = useRecords()
-  const activity = useActivity(address)
+  const { products } = useRecords()
   const [params] = useSearchParams()
   const initial = params.get('tab')
   const [tab, setTab] = useState<Tab>(TABS.some((x) => x.id === initial) ? (initial as Tab) : 'overview')
@@ -52,7 +51,9 @@ export default function ProductDetail() {
         <ArrowLeft size={16} /> {t('back')}
       </Link>
 
-      <header className="card p-5">
+      <header className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-start">
+        <ProductPhoto product={product} size={112} />
+        <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-display text-3xl font-semibold tracking-tight text-balance">{product.core.name}</h1>
           {product.isSample && <span className="chip bg-violet-50 text-violet-700">{t('sampleBadge')}</span>}
@@ -66,10 +67,11 @@ export default function ProductDetail() {
           </span>
         </div>
         <p className="mt-3 text-xs text-ink-mute">{t('controllerNote')}</p>
+        </div>
       </header>
 
       <div className="-mx-4 overflow-x-auto px-4">
-        <div role="tablist" className="flex w-max gap-1 rounded-2xl bg-white p-1 ring-1 ring-line">
+        <div role="tablist" className="flex w-max gap-1 rounded-2xl bg-surface p-1 ring-1 ring-line">
           {TABS.map((x) => (
             <button
               key={x.id}
@@ -91,10 +93,7 @@ export default function ProductDetail() {
       {tab === 'timeline' && <Timeline product={product} />}
       {tab === 'share' && <ShareTab product={product} />}
 
-      <section className="card space-y-4 p-5">
-        <h2 className="font-display text-lg font-semibold tracking-tight">{t('activityFor')}</h2>
-        <ActivityTimeline entries={activity.filter((e) => e.productId === product.id)} limit={10} showProduct={false} />
-      </section>
+      <ProductStairs productId={product.id} />
     </div>
   )
 }

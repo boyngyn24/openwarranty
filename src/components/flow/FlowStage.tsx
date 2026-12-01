@@ -128,6 +128,7 @@ export default function FlowStage({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
+          {/* unslop-anything-ignore status-dot */}
           <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${playing ? 'fs-pulse' : ''}`} style={{ background: 'var(--t-ui)', boxShadow: '0 0 0 4px color-mix(in srgb, var(--t-ui) 16%, transparent)' }} />
           <div className="min-w-0">
             <h2 className="font-display text-base font-semibold leading-tight tracking-tight">{title}</h2>
@@ -165,6 +166,7 @@ export default function FlowStage({
           >
             <span
               aria-hidden="true"
+              /* unslop-anything-ignore status-dot */
               className={`h-2 w-2 rounded-full border ${playing ? 'fs-pulse' : ''}`}
               style={{ borderColor: 'var(--t-ui)', background: playing ? 'var(--t-ui)' : 'transparent', boxShadow: playing ? '0 0 9px var(--t-ui)' : 'none' }}
             />

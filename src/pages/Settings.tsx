@@ -5,6 +5,7 @@ import { useT } from '@/i18n'
 import { ARC_CHAIN_ID, REGISTRY_ADDRESS } from '@/contracts/registry'
 import BackupCard from '@/components/BackupCard'
 import { clearActivity } from '@/lib/activity'
+import { deleteImagesFor } from '@/lib/images'
 import { lockBackup } from '@/lib/backupState'
 import { buildExport, downloadJson } from '@/lib/export'
 import { useRecords } from '@/lib/useRecords'
@@ -93,6 +94,7 @@ export default function Settings() {
                 lockBackup()
                 reset()
                 clearActivity(address)
+                if (address) void deleteImagesFor(address)
                 log({ kind: 'data_reset' })
                 setConfirming(false)
                 toast.success(t('setResetDone'))

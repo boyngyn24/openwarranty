@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { useSignMessage } from 'wagmi'
-import { CloudUpload, Loader2, Lock, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react'
+import { CloudUpload, ImageUp, Loader2, Lock, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react'
 import { useT } from '@/i18n'
 import { formatDateTime } from '@/lib/format'
 import type { DictKey } from '@/i18n/en'
@@ -14,6 +14,7 @@ import {
   removeBackup,
   saveNow,
   setAuto,
+  syncPhotosNow,
   unlock,
   useBackupState,
   type BackupCtx,
@@ -106,9 +107,7 @@ export default function BackupCard() {
   return (
     <section className="card space-y-4 p-5">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy/10 text-navy">
-          <CloudUpload size={18} />
-        </span>
+        <CloudUpload size={20} className="mt-1 shrink-0 text-navy" />
         <div>
           <h2 className="font-display text-lg font-semibold">{t('bkTitle')}</h2>
           <p className="mt-1 text-sm text-ink-soft">{t('bkIntro')}</p>
@@ -172,6 +171,28 @@ export default function BackupCard() {
             <input type="checkbox" checked={st.auto} onChange={(e) => setAuto(e.target.checked)} disabled={!st.synced} />
             {t('bkAuto')}
           </label>
+
+          <div className="space-y-2 border-t border-line pt-4 text-sm" aria-live="polite">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-semibold">{t('phTitle')}</div>
+                <div className={st.photos.phase === 'error' ? 'text-red-600' : 'text-ink-soft'}>
+                  {st.photos.phase === 'syncing'
+                    ? `${t('phSyncing')} ${st.photos.done}/${st.photos.total}`
+                    : st.photos.phase === 'error'
+                      ? `${t('phFail')}: ${t(`phProblem_${st.photos.problem ?? 'server'}` as DictKey)}${st.photos.failed ? ` (${st.photos.failed})` : ''}`
+                      : st.photos.phase === 'done'
+                        ? t('phOk')
+                        : t('phIdle')}
+                </div>
+              </div>
+              <button className="btn-ghost" disabled={st.photos.phase === 'syncing'} onClick={() => void syncPhotosNow(true)}>
+                {st.photos.phase === 'syncing' ? <Loader2 size={16} className="animate-spin" /> : <ImageUp size={16} />} {t('phSyncNow')}
+              </button>
+            </div>
+            {st.photos.missing > 0 && <p className="text-amber-800">{`${st.photos.missing} ${t('phMissing')}`}</p>}
+            <p className="text-xs text-ink-mute">{t('phLose')}</p>
+          </div>
 
           {preview && (
             <div className="space-y-3 rounded-2xl border border-line p-4">

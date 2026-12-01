@@ -1,9 +1,11 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Paperclip, X } from 'lucide-react'
 import { useT } from '@/i18n'
-import { sha256File } from '@/lib/commitment'
-import { uuid } from '@/lib/records'
+import { toast } from 'sonner'
+import { fileToDoc } from '@/lib/docs'
+import { dropPending } from '@/lib/images'
 import type { DocKind, DocumentMeta } from '@/lib/types'
+import { DocImage } from './ProductPhoto'
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -29,6 +31,7 @@ interface TextProps {
 export function TextField({ label, value, onChange, type = 'text', hint, placeholder, required, inputMode }: TextProps) {
   return (
     <Field label={`${label}${required ? ' *' : ''}`} hint={hint}>
+      {/* unslop-anything-ignore placeholder-label */}
       <input
         className="input"
         type={type}
@@ -73,17 +76,19 @@ export function SelectField({
   )
 }
 
-/** Picks files and keeps only metadata (name, size, type, SHA-256). File bytes are never stored or uploaded. */
+/** Picks files. The record keeps the name, size and SHA-256; images also keep a resized copy on this device. */
 export function FilePicker({
   label,
   kind,
   docs,
   onChange,
+  accept,
 }: {
   label: string
   kind: DocKind
   docs: DocumentMeta[]
   onChange: (docs: DocumentMeta[]) => void
+  accept?: string
 }) {
   const { t } = useT()
   const ref = useRef<HTMLInputElement>(null)
@@ -94,17 +99,13 @@ export function FilePicker({
     setBusy(true)
     try {
       const added: DocumentMeta[] = []
+      let failed = 0
       for (const f of Array.from(files)) {
-        added.push({
-          id: uuid(),
-          name: f.name,
-          size: f.size,
-          mimeType: f.type || 'application/octet-stream',
-          sha256: await sha256File(f),
-          kind,
-          addedAt: Date.now(),
-        })
+        const r = await fileToDoc(f, kind)
+        if (r.imageFailed) failed += 1
+        added.push(r.doc)
       }
+      if (failed) toast.error(t('imgUnsupported'))
       onChange([...docs, ...added])
     } finally {
       setBusy(false)
@@ -114,7 +115,7 @@ export function FilePicker({
 
   return (
     <Field label={label} hint={t('filesNote')}>
-      <input ref={ref} type="file" multiple className="hidden" onChange={(e) => void pick(e.target.files)} />
+      <input ref={ref} type="file" multiple accept={accept} className="hidden" onChange={(e) => void pick(e.target.files)} />
       <button type="button" className="btn-ghost w-full justify-start" onClick={() => ref.current?.click()} disabled={busy}>
         <Paperclip size={16} /> {busy ? t('loading') : label}
       </button>
@@ -122,12 +123,18 @@ export function FilePicker({
         <ul className="mt-2 space-y-1.5">
           {docs.map((d) => (
             <li key={d.id} className="flex items-center justify-between gap-2 rounded-lg bg-canvas px-3 py-2 text-sm">
-              <span className="min-w-0 truncate">{d.name}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                {d.hasImage && <DocImage docId={d.id} which="thumb" alt="" className="h-9 w-9 shrink-0 rounded object-cover" />}
+                <span className="truncate">{d.name}</span>
+              </span>
               <button
                 type="button"
                 aria-label="remove"
                 className="shrink-0 text-ink-mute hover:text-ink"
-                onClick={() => onChange(docs.filter((x) => x.id !== d.id))}
+                onClick={() => {
+                  dropPending(d.id)
+                  onChange(docs.filter((x) => x.id !== d.id))
+                }}
               >
                 <X size={16} />
               </button>

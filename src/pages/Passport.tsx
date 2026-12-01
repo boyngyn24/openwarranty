@@ -1,3 +1,4 @@
+import { fetchCover } from '@/lib/media'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { usePublicClient } from 'wagmi'
@@ -37,6 +38,28 @@ const LOAD_ERR: Record<string, DictKey> = {
 }
 
 /** Remounts the view whenever the link changes, so no state needs resetting by hand. */
+/** The shared cover photo. It is fetched encrypted and opened with the key carried inside the passport; a failure just hides it. */
+function CoverPhoto({ cv, alt }: { cv: { id: string; k: string }; alt: string }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    let made: string | null = null
+    fetchCover(cv)
+      .then((blob) => {
+        if (!alive) return
+        made = URL.createObjectURL(blob)
+        setUrl(made)
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [cv])
+  if (!url) return null
+  return <img src={url} alt={alt} className="mb-4 h-44 w-full rounded-xl object-cover ring-1 ring-line sm:h-56" />
+}
+
 export default function Passport() {
   const { hash } = useLocation()
   const { id } = useParams()
@@ -124,7 +147,8 @@ function PassportView({ id, raw }: { id?: string; raw: string }) {
   return (
     <div className="space-y-5">
       <header className="card p-5">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink-mute">
+        {data.cv && <CoverPhoto cv={data.cv} alt={t('ppCoverAlt')} />}
+        <div className="flex items-center gap-2 text-xs font-semibold text-ink-mute">
           <ShieldCheck size={14} /> {t('ppTitle')}
         </div>
         <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-balance">{summary?.name ?? t('ppHiddenField')}</h1>
@@ -189,7 +213,7 @@ function PassportView({ id, raw }: { id?: string; raw: string }) {
                   <dl className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-2">
                     {essential.map((f) => (
                       <div key={f} className="min-w-0">
-                        <dt className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-mute">{tx(`fl_${f}`)}</dt>
+                        <dt className="text-xs font-semibold text-ink-mute">{tx(`fl_${f}`)}</dt>
                         <dd className="break-words text-sm">{displayValue(f, revealedValue(e, f) ?? '', tx, lang)}</dd>
                       </div>
                     ))}
@@ -228,14 +252,14 @@ function DetailModal({ event: e, check, onClose }: { event: PassportEvent; check
       )}
 
       <section>
-        <h3 className="mb-2 text-xs font-bold uppercase tracking-[0.1em] text-ink-mute">{t('ppOtherFields')}</h3>
+        <h3 className="mb-2 text-xs font-semibold text-ink-mute">{t('ppOtherFields')}</h3>
         {others.length === 0 ? (
           <p className="text-sm text-ink-soft">{t('none')}</p>
         ) : (
           <dl className="space-y-2.5">
             {others.map((f) => (
               <div key={f} className="min-w-0">
-                <dt className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-mute">{tx(`fl_${f}`)}</dt>
+                <dt className="text-xs font-semibold text-ink-mute">{tx(`fl_${f}`)}</dt>
                 <dd className="break-words text-sm">{displayValue(f, revealedValue(e, f) ?? '', tx, lang)}</dd>
               </div>
             ))}
@@ -249,7 +273,7 @@ function DetailModal({ event: e, check, onClose }: { event: PassportEvent; check
       </section>
 
       <section className="space-y-2">
-        <h3 className="text-xs font-bold uppercase tracking-[0.1em] text-ink-mute">{t('ppTechnical')}</h3>
+        <h3 className="text-xs font-semibold text-ink-mute">{t('ppTechnical')}</h3>
         <div className="flex flex-wrap items-center gap-2">
           {check && check.result !== 'loading' && <VerifyBadge state={check.payloadOk ? check.result.state : 'MISMATCH'} />}
           <span className={`text-xs font-semibold ${check?.payloadOk ? 'text-emerald-700' : 'text-red-600'}`}>

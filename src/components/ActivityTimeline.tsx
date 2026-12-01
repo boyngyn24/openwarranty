@@ -75,12 +75,13 @@ export default function ActivityTimeline({
     <div className="space-y-5">
       {groups.map((g) => (
         <section key={g.day}>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink-mute">{g.day}</h3>
+          <h3 className="mb-2 text-xs font-semibold text-ink-mute">{g.day}</h3>
           <ol className="relative space-y-3 border-l-2 border-line pl-5">
             {g.items.map((e) => {
               const extra = describe(e)
               return (
                 <li key={e.id} className="relative">
+                  {/* unslop-anything-ignore status-dot */}
                   <span className={`absolute -left-[27px] top-1.5 h-3 w-3 rounded-full border-2 border-canvas ${DOT[e.tone]}`} />
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="text-[15px] font-semibold text-ink">{tx(`act_${e.kind}`)}</span>

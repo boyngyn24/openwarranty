@@ -41,7 +41,7 @@ export function UsdcBalance() {
   })
   if (kind !== 'evm' || !address || data === undefined) return null
   return (
-    <span className="hidden items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold tabular-nums text-ink-soft ring-1 ring-line sm:inline-flex" title={t('gasBalance')}>
+    <span className="hidden items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-xs font-semibold tabular-nums text-ink-soft ring-1 ring-line sm:inline-flex" title={t('gasBalance')}>
       {Amount.fromRaw(data, usdcDecimalsFor(ARC_CHAIN_ID)).toFixed(2)} USDC
     </span>
   )

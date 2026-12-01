@@ -7,6 +7,7 @@ import { logActivity } from '@/lib/activity'
 import { useBootSession, useSession } from '@/lib/session'
 import { useRecords } from '@/lib/useRecords'
 import Dashboard from '@/pages/Dashboard'
+import Analysis from '@/pages/Analysis'
 import Docs from '@/pages/Docs'
 import Flowchart from '@/pages/Flowchart'
 import Passport from '@/pages/Passport'
@@ -38,7 +39,7 @@ function Page({ children }: { children: ReactNode }) {
 function PublicPage({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-canvas">
-      <header className="border-b border-line bg-white">
+      <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
           <Logo />
           <LangToggle />
@@ -78,6 +79,7 @@ export default function App() {
       <Route path="/repairs" element={<Page><Repairs /></Page>} />
       <Route path="/passports" element={<Page><Passports /></Page>} />
       <Route path="/verify" element={<Page><VerifyCenter /></Page>} />
+      <Route path="/analysis" element={<Page><Analysis /></Page>} />
       <Route path="/flow" element={<Shell><ErrorBoundary><Flowchart /></ErrorBoundary></Shell>} />
       <Route path="/docs" element={<Shell><ErrorBoundary><Docs /></ErrorBoundary></Shell>} />
       <Route path="/settings" element={<Page><Settings /></Page>} />

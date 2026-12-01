@@ -4,6 +4,7 @@ import { Wrench } from 'lucide-react'
 import { useT } from '@/i18n'
 import { EvidenceBadge } from '@/components/Badges'
 import { FilePicker, SelectField, TextField } from '@/components/Field'
+import { commitImages } from '@/lib/images'
 import { formatDate, formatMoney } from '@/lib/format'
 import { addRepair } from '@/lib/records'
 import { useRecords } from '@/lib/useRecords'
@@ -12,7 +13,7 @@ import { toDateInput } from '@/lib/warranty'
 
 export default function RepairsTab({ product }: { product: Product }) {
   const { t, lang } = useT()
-  const { updateProduct, log } = useRecords()
+  const { updateProduct, log, address } = useRecords()
   const [open, setOpen] = useState(false)
   const [date, setDate] = useState(() => toDateInput(Date.now()))
   const [provider, setProvider] = useState('')
@@ -28,6 +29,12 @@ export default function RepairsTab({ product }: { product: Product }) {
       addRepair(p, { date, provider: provider.trim(), issue: issue.trim(), result: result.trim(), cost: cost.trim(), currency, documents: docs }),
     )
     log({ kind: 'repair_added', productId: product.id, productName: product.core.name, eventType: 'REPAIR_RECORDED', detail: issue.trim() })
+    if (address) {
+      commitImages(
+        address,
+        docs.filter((d) => d.hasImage).map((d) => d.id),
+      ).catch(() => toast.error(t('imgSaveFailed')))
+    }
     setOpen(false)
     setIssue('')
     setResult('')

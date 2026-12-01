@@ -83,6 +83,7 @@ export default function ProfileMenu() {
         aria-expanded={open}
         aria-label={t('pmMenu')}
         onClick={() => setOpen((v) => !v)}
+        /* unslop-anything-ignore icon-tile */
         className="flex h-10 items-center gap-2 rounded-full bg-navy/10 py-1 pl-1 pr-3 text-xs font-bold text-navy transition hover:bg-navy/15"
       >
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-navy text-[11px] text-white">{initials}</span>
@@ -90,19 +91,19 @@ export default function ProfileMenu() {
       </button>
 
       {open && (
-        <div role="dialog" aria-label={t('pmMenu')} className="absolute right-0 top-12 z-50 w-[min(92vw,22rem)] rounded-2xl border border-line bg-white p-4 shadow-xl">
+        <div role="dialog" aria-label={t('pmMenu')} className="absolute right-0 top-12 z-50 w-[min(92vw,22rem)] animate-pop-in rounded-2xl border border-line bg-surface p-4 shadow-xl">
           <div className="flex items-center gap-3">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-white">{initials}</span>
             <div className="min-w-0">
               <div className="truncate font-display text-base font-semibold text-ink">{title}</div>
               {email && <div className="truncate text-xs text-ink-soft">{email}</div>}
-              <span className="mt-1 inline-block rounded-full bg-navy/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-navy">
+              <span className="mt-1 inline-block rounded-full bg-navy/10 px-2 py-0.5 text-xs font-semibold text-navy">
                 {google ? t('pmSignedIn') : t('badgeEvm')}
               </span>
             </div>
           </div>
 
-          <h3 className="mt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-mute">{t('pmWalletTitle')}</h3>
+          <h3 className="mt-4 text-xs font-semibold text-ink-mute">{t('pmWalletTitle')}</h3>
           <dl className="mt-1 divide-y divide-line">
             <Row label={t('pmType')}>{google ? t('pmTypeSca') : t('pmTypeEoa')}</Row>
             <Row label={t('pmAddress')}>

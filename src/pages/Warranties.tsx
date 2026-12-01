@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { BellRing, ShieldAlert, TriangleAlert } from 'lucide-react'
 import { useT } from '@/i18n'
 import { WarrantyBadge } from '@/components/Badges'
-import ProductIcon from '@/components/ProductIcon'
+import ProductPhoto from '@/components/ProductPhoto'
 import { formatDate } from '@/lib/format'
 import { useRecords } from '@/lib/useRecords'
 import { collectAlerts, warrantyStatus } from '@/lib/warranty'
@@ -20,7 +20,6 @@ export default function Warranties() {
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-3xl font-semibold tracking-tight">{t('navWarranties')}</h1>
-        <p className="mt-1 text-sm text-ink-soft">{t('whSub')}</p>
       </div>
 
       <section className="space-y-3">
@@ -63,7 +62,7 @@ export default function Warranties() {
           <p className="py-6 text-center text-sm text-ink-soft">{t('whNone')}</p>
         ) : (
           <>
-            <div className="hidden grid-cols-[2fr_1fr_1.2fr] gap-3 border-b border-line pb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ink-mute md:grid">
+            <div className="hidden grid-cols-[2fr_1fr_1.2fr] gap-3 border-b border-line pb-2 text-xs font-semibold text-ink-mute md:grid">
               <span>{t('colProduct')}</span>
               <span>{t('colWarrantyEnd')}</span>
               <span>{t('colStatus')}</span>
@@ -73,7 +72,7 @@ export default function Warranties() {
                 <li key={p.id}>
                   <Link to={`/products/${p.id}`} className="grid items-center gap-x-3 gap-y-2 py-3 hover:bg-canvas/60 md:grid-cols-[2fr_1fr_1.2fr]">
                     <span className="flex min-w-0 items-center gap-3">
-                      <ProductIcon category={p.core.category} />
+                      <ProductPhoto product={p} />
                       <span className="truncate text-sm font-semibold">{p.core.name}</span>
                     </span>
                     <span className="text-sm tabular-nums text-ink-soft">{formatDate(p.warranty?.end ?? '', lang)}</span>

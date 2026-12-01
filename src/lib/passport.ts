@@ -47,6 +47,8 @@ export interface PassportPayload {
   id: string
   at: number
   ev: PassportEvent[]
+  /** Optional cover photo: where the encrypted copy is stored and its one-off key. */
+  cv?: { id: string; k: string }
 }
 
 export type Selection = Record<string, string[]>
@@ -160,6 +162,7 @@ export async function decodePassport(str: string): Promise<PassportPayload> {
   if (p?.v !== 1 || !HEX32.test(p.pk) || !Array.isArray(p.ev) || p.ev.length > 500) throw new Error('invalid passport')
   if (typeof p.id !== 'string' || p.id.length > 32) throw new Error('invalid passport')
   if (!p.ev.every(validEvent)) throw new Error('invalid passport')
+  if (p.cv !== undefined && !(typeof p.cv?.id === 'string' && /^[A-Za-z0-9]{8,32}$/.test(p.cv.id) && typeof p.cv.k === 'string' && /^[A-Za-z0-9_-]{22}$/.test(p.cv.k))) delete p.cv
   return p
 }
 

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Plus, Sparkles } from 'lucide-react'
+import { ArrowRight, FlaskConical, Plus } from 'lucide-react'
 import { useT } from '@/i18n'
 import { AnchorBadge, WarrantyBadge } from '@/components/Badges'
-import ProductIcon from '@/components/ProductIcon'
+import ProductPhoto from '@/components/ProductPhoto'
 import { buildSamples } from '@/lib/samples'
 import { useRecords } from '@/lib/useRecords'
 import { warrantyStatus } from '@/lib/warranty'
@@ -31,7 +31,6 @@ export default function Products() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight">{t('navMyProducts')}</h1>
-          <p className="mt-1 text-sm text-ink-soft">{t('productsSub')}</p>
         </div>
         <Link to="/products/new" className="btn-primary">
           <Plus size={18} /> {t('addProduct')}
@@ -44,20 +43,20 @@ export default function Products() {
           {!q && <p className="mt-2 max-w-sm text-sm text-ink-soft">{t('dashEmptyBody')}</p>}
           {!q && (
             <button className="btn-ghost mt-6" onClick={loadSamples}>
-              <Sparkles size={16} /> {t('loadSamples')}
+              <FlaskConical size={16} /> {t('loadSamples')}
             </button>
           )}
         </div>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="stagger grid gap-4 md:grid-cols-2">
           {visible.map((p) => {
             const ws = warrantyStatus(p)
             const confirmed = p.events.filter((e) => e.anchor.status === 'CONFIRMED').length
             return (
               <li key={p.id}>
-                <Link to={`/products/${p.id}`} className="card group block p-5 transition hover:-translate-y-0.5 hover:border-navy/30">
+                <Link to={`/products/${p.id}`} className="card card-hover group block p-5">
                   <div className="flex items-start gap-3">
-                    <ProductIcon category={p.core.category} size={44} />
+                    <ProductPhoto product={p} size={44} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="truncate font-display text-lg font-semibold tracking-tight">{p.core.name}</h2>

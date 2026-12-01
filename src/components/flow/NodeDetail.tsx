@@ -18,7 +18,7 @@ export default function NodeDetail({ entries, selected }: { entries: ActivityEnt
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-display text-lg font-semibold">{txt.label}</h2>
-            <span className="chip border-2 bg-white" style={{ borderColor: TYPE_COLORS[sel.type].stroke, color: TYPE_COLORS[sel.type].stroke }}>
+            <span className="chip border-2 bg-surface" style={{ borderColor: TYPE_COLORS[sel.type].stroke, color: TYPE_COLORS[sel.type].stroke }}>
               {ft.legend[sel.type]}
             </span>
           </div>

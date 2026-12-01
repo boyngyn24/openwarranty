@@ -100,6 +100,43 @@ check("another wallet's backup is separate", otherRead.status === 404, otherRead
 check('backup delete', (await call('/backup', { method: 'DELETE', session: token })).status === 200)
 check('backup is gone after delete', (await call('/backup', { session: token })).status === 404)
 
+// media (encrypted photos)
+const mediaUrl = (path: string) => `${BASE}${path}`
+const bin = (n: number, fill = 7) => new Uint8Array(n).fill(fill)
+const docA = crypto.randomUUID()
+const docB = crypto.randomUUID()
+const mtoken = token
+const mtoken2 = (other.s?.data.session as string) ?? ''
+const rawCall = (path: string, method: string, sess: string | null, body?: Uint8Array) =>
+  fetch(mediaUrl(path), { method, headers: { ...(sess ? { 'x-backup-session': sess } : {}), ...(body ? { 'content-type': 'application/octet-stream' } : {}) }, body: body as unknown as BodyInit })
+check('media list without a session is 401', (await rawCall('/media', 'GET', null)).status === 401)
+check('media upload without a session is 401', (await rawCall(`/media/${docA}`, 'PUT', null, bin(100))).status === 401)
+check('media upload is ok', (await rawCall(`/media/${docA}`, 'PUT', mtoken, bin(5000, 9))).status === 200)
+const got = await rawCall(`/media/${docA}`, 'GET', mtoken)
+const gotBytes = new Uint8Array(await got.arrayBuffer())
+check('media download returns the same bytes', got.status === 200 && gotBytes.length === 5000 && gotBytes[0] === 9 && gotBytes[4999] === 9, { status: got.status, len: gotBytes.length })
+check("another wallet cannot read this wallet's photo", (await rawCall(`/media/${docA}`, 'GET', mtoken2)).status === 404)
+check('media bad id is 404', (await rawCall('/media/not-a-uuid', 'GET', mtoken)).status === 404)
+check('media replace is ok', (await rawCall(`/media/${docA}`, 'PUT', mtoken, bin(6000, 3))).status === 200)
+check('media oversize is rejected', [413, 400].includes((await rawCall(`/media/${docB}`, 'PUT', mtoken, bin(760_000))).status))
+check('media empty body is rejected', [413, 400].includes((await rawCall(`/media/${docB}`, 'PUT', mtoken, new Uint8Array(0))).status))
+await rawCall(`/media/${docB}`, 'PUT', mtoken, bin(1200))
+const listed = (await (await rawCall('/media', 'GET', mtoken)).json()) as { items: { docId: string; size: number }[] }
+check('media list shows both photos', listed.items.length === 2 && listed.items.some((i) => i.docId === docA && i.size === 6000), listed)
+check("another wallet's list is empty", ((await (await rawCall('/media', 'GET', mtoken2)).json()) as { items: unknown[] }).items.length === 0)
+check('media delete one', (await rawCall(`/media/${docB}`, 'DELETE', mtoken)).status === 200)
+check('media deleted photo is 404', (await rawCall(`/media/${docB}`, 'GET', mtoken)).status === 404)
+// public cover photos
+const pubCreate = await rawCall('/media/public', 'POST', null, bin(4000, 5))
+const pubJson = (await pubCreate.json()) as { id?: string }
+check('public cover upload is ok', pubCreate.status === 200 && typeof pubJson.id === 'string', pubJson)
+const pubGet = await rawCall(`/media/public/${pubJson.id}`, 'GET', null)
+check('public cover downloads without a session', pubGet.status === 200 && (await pubGet.arrayBuffer()).byteLength === 4000)
+check('public cover unknown id is 404', (await rawCall('/media/public/AAAAAAAAAA', 'GET', null)).status === 404)
+check('public cover oversize is rejected', [413, 400].includes((await rawCall('/media/public', 'POST', null, bin(160_000))).status))
+check('media delete all', (await rawCall('/media', 'DELETE', mtoken)).status === 200)
+check('media is empty after delete all', ((await (await rawCall('/media', 'GET', mtoken)).json()) as { items: unknown[] }).items.length === 0)
+
 // circle (never needs a real Google login here)
 const cfg = await call('/circle/config')
 check('circle config reports the key and registry', cfg.status === 200 && cfg.data.configured === true && cfg.data.registry === true, cfg)

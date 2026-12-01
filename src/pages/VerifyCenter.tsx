@@ -51,7 +51,6 @@ export default function VerifyCenter() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight">{t('navVerify')}</h1>
-          <p className="mt-1 text-sm text-ink-soft">{t('vcSub')}</p>
           <p className="mt-1 text-xs tabular-nums text-ink-mute">
             {anchored}/{rows.length} {t('ovAnchored')} · {rows.length - anchored} {t('vcPending')}
           </p>

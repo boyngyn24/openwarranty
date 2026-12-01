@@ -16,6 +16,7 @@ import {
   type Unlocked,
 } from './backup'
 import { getCircleUserToken } from './circleSession'
+import { deleteAllRemote, MediaError, syncPhotos, type MediaErrorKind } from './media'
 import { mergeActivity, mergeProducts, type MergeSummary } from './merge'
 import { onWalletChange, readWallet, replaceWallet } from './store'
 
@@ -23,6 +24,17 @@ export type BackupHow = { kind: 'evm'; sign: (message: string) => Promise<string
 export interface BackupCtx {
   address: string
   how: BackupHow
+}
+
+export interface PhotoSync {
+  phase: 'idle' | 'syncing' | 'done' | 'error'
+  done: number
+  total: number
+  failed: number
+  /** photos the records mention that exist neither on this device nor on the server */
+  missing: number
+  problem?: MediaErrorKind | 'needsSign'
+  lastAt?: number
 }
 
 export interface BackupState {
@@ -41,9 +53,11 @@ export interface BackupState {
   lastSavedAt?: number
   error?: BackupError['kind']
   auto: boolean
+  photos: PhotoSync
 }
 
-const INITIAL: BackupState = { phase: 'locked', status: 'idle', remoteRev: 0, auto: false, synced: true }
+const NO_PHOTOS: PhotoSync = { phase: 'idle', done: 0, total: 0, failed: 0, missing: 0 }
+const INITIAL: BackupState = { phase: 'locked', status: 'idle', remoteRev: 0, auto: false, synced: true, photos: NO_PHOTOS }
 let state: BackupState = INITIAL
 const listeners = new Set<() => void>()
 
@@ -57,6 +71,7 @@ let unlocked: Unlocked | undefined
 let session: BackupSession | undefined
 let ctx: BackupCtx | undefined
 let applying = false
+let photosRunning = false
 let timer: ReturnType<typeof setTimeout> | undefined
 let unsubs: (() => void)[] = []
 
@@ -120,6 +135,7 @@ export async function unlock(c: BackupCtx, passphrase: string, confirm: string):
     ctx = c
     set({ address: c.address, phase: 'ready', status: remote ? 'saved' : 'idle', synced: !remote, remoteRev: rev, lastSavedAt: Number.isFinite(when) ? when : undefined, auto: readAuto(c.address), serverRev: undefined })
     watch(c.address)
+    void syncPhotosNow(false)
     return 'ok'
   } catch (e) {
     set({ phase: 'locked', error: e instanceof BackupError ? e.kind : 'server' })
@@ -137,6 +153,7 @@ export async function saveNow(interactive = true): Promise<void> {
     const rev = await putRemote(s, blob, state.remoteRev)
     set({ status: 'saved', remoteRev: rev, lastSavedAt: Date.now(), serverRev: undefined })
     logActivity(c.address, { kind: 'backup_saved', detail: `rev ${rev}` })
+    void syncPhotosNow(false)
   } catch (e) {
     const err = e instanceof BackupError ? e : new BackupError('server')
     if (err.kind === 'conflict') set({ status: 'conflict', serverRev: err.rev })
@@ -191,13 +208,39 @@ export function applyRestore(preview: RestorePreview, mode: 'merge' | 'replace')
   logActivity(ctx.address, { kind: 'backup_restored', detail: mode })
   // a merge can hold more than the server copy; the server revision we saw is the one to build on
   set({ synced: true, remoteRev: preview.remote.rev, status: mode === 'merge' ? 'dirty' : 'saved', serverRev: undefined, lastSavedAt: Date.parse(preview.remote.updatedAt) })
+  void syncPhotosNow(false)
 }
 
 export async function removeBackup(): Promise<void> {
   if (!ctx) return
   const s = await getSession(ctx, true)
+  await deleteAllRemote(s).catch(() => undefined)
   await deleteRemote(s)
-  set({ remoteRev: 0, synced: true, status: 'idle', lastSavedAt: undefined, serverRev: undefined })
+  set({ remoteRev: 0, synced: true, status: 'idle', lastSavedAt: undefined, serverRev: undefined, photos: NO_PHOTOS })
+}
+
+/**
+ * Uploads photos that exist only here and downloads photos that exist only on the server.
+ * Needs the backup unlocked, because every photo is encrypted with the backup key.
+ */
+export async function syncPhotosNow(interactive = true): Promise<void> {
+  if (!unlocked || !ctx || state.phase !== 'ready' || photosRunning) return
+  const c = ctx
+  const u = unlocked
+  photosRunning = true
+  set({ photos: { ...state.photos, phase: 'syncing', done: 0, total: 0, failed: 0, problem: undefined } })
+  try {
+    const s = await getSession(c, interactive)
+    const wanted = readWallet(c.address).products.flatMap((p) => p.documents.filter((d) => d.hasImage).map((d) => d.id))
+    const r = await syncPhotos(s, u, c.address, wanted, (done, total) => set({ photos: { ...state.photos, done, total } }))
+    set({ photos: { phase: r.failed > 0 ? 'error' : 'done', done: r.uploaded + r.downloaded, total: r.uploaded + r.downloaded + r.failed, failed: r.failed, missing: r.missing, problem: r.problem, lastAt: Date.now() } })
+  } catch (e) {
+    const needsSign = e instanceof BackupError && e.kind === 'cancelled'
+    if (e instanceof MediaError && e.kind === 'unauthorized') session = undefined
+    set({ photos: { ...state.photos, phase: 'error', problem: needsSign ? 'needsSign' : e instanceof MediaError ? e.kind : 'server', lastAt: Date.now() } })
+  } finally {
+    photosRunning = false
+  }
 }
 
 export function setAuto(on: boolean) {

@@ -89,6 +89,7 @@ export const docsVi: DocSection[] = [
         rows: [
           ['Tên, hãng, model, giá, nơi bán, ghi chú', 'Trình duyệt của bạn', 'Không'],
           ['Tệp hóa đơn, phiếu bảo hành', 'Chỉ lưu tên, dung lượng và SHA-256. Tệp gốc không được tải lên', 'Không'],
+          ['Ảnh thiết bị và ảnh hóa đơn', 'Lưu trên thiết bị này (IndexedDB). Khi bạn mở khóa bản sao lưu, ảnh được mã hóa bằng mật khẩu sao lưu rồi lưu trên máy chủ để khôi phục ở máy khác. Máy chủ không xem được ảnh. Ảnh chỉ vào passport nếu bạn bật Kèm ảnh bìa', 'Không'],
           ['Muối riêng tư', 'Trình duyệt của bạn', 'Không'],
           ['Bản mã passport của liên kết rút gọn', 'Máy chủ (Supabase), đã mã hóa, không có khóa giải mã', 'Không'],
           ['Bản sao lưu hồ sơ (tùy chọn)', 'Máy chủ (Supabase), mã hóa bằng mật khẩu của bạn, kèm địa chỉ ví', 'Không'],
@@ -192,7 +193,7 @@ export const docsVi: DocSection[] = [
           'Tổng quan: thông tin sản phẩm, mua hàng, nhắc hạn, chỉnh sửa thông tin, lưu trữ.',
           'Bảo hành: xem hoặc cập nhật bảo hành. Cập nhật tạo sự kiện mới.',
           'Sửa chữa: thêm lần sửa với sự cố, kết quả, chi phí, hóa đơn.',
-          'Tài liệu: thêm thông tin tài liệu và xem dấu vân tay SHA-256.',
+          'Tài liệu: thêm ảnh thiết bị (ảnh đầu tiên làm ảnh bìa), ảnh hóa đơn và xem dấu vân tay SHA-256. Bấm vào ảnh để xem lớn.',
           'Dòng thời gian: các sự kiện vòng đời, nơi neo và xác minh.',
           'Chia sẻ: tạo liên kết passport.',
         ],

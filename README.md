@@ -8,7 +8,11 @@ Built with [Arc Studio](https://studio.arc.io)
 
 - Register smartphones, tablets, laptops, cameras, smartwatches, wearables, audio devices, consoles and accessories
 - Purchase details, receipt files, warranty dates and expiry status
+- Real photos of each device (first photo is the cover) and of receipts. They stay on the device, and sync encrypted to the server when the backup is unlocked
+- Optional cover photo on a shared passport
 - Reminders and a warranty alerts view
+- Analysis page: record journey funnel, records per device by cohort, activity retention heatmap and CSV export
+- Dark and light themes, quick search (Ctrl or Cmd + K), and smooth page, chart and button motion that respects reduced-motion settings
 - Repair history and a lifecycle timeline where edits add new events instead of overwriting old ones
 - Evidence labels: user reported, document supported (issuer verified is reserved for later)
 - Anchor events on Arc Testnet from your own wallet and verify them against the chain

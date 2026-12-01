@@ -108,6 +108,30 @@ export async function decryptWithKey(u: Unlocked, blob: string): Promise<BackupP
   }
 }
 
+/* ---------- photos: raw bytes under an AES-GCM key ---------- */
+
+const BYTES_FORMAT = 2
+
+/** Layout: [format 1 byte][iv 12][AES-GCM ciphertext]. Used for photos, with the backup key or a one-off share key. */
+export async function aesEncrypt(key: CryptoKey, bytes: Uint8Array): Promise<Uint8Array> {
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes as BufferSource))
+  const out = new Uint8Array(1 + 12 + ct.length)
+  out[0] = BYTES_FORMAT
+  out.set(iv, 1)
+  out.set(ct, 13)
+  return out
+}
+
+export async function aesDecrypt(key: CryptoKey, data: Uint8Array): Promise<Uint8Array> {
+  if (data.length < 30 || data[0] !== BYTES_FORMAT) throw new BackupError('server')
+  try {
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(1, 13) }, key, data.slice(13)))
+  } catch {
+    throw new BackupError('badPassphrase')
+  }
+}
+
 /* ---------- wallet ownership session ---------- */
 
 export interface BackupSession {

@@ -118,6 +118,7 @@ export default function Timeline({ product }: { product: Product }) {
           const isOpen = open === e.eventKey
           return (
             <li key={e.eventKey} className="card relative p-4">
+              {/* unslop-anything-ignore status-dot */}
               <span className="absolute -left-[27px] top-5 h-3 w-3 rounded-full border-2 border-canvas bg-navy" />
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -160,7 +161,7 @@ export default function Timeline({ product }: { product: Product }) {
                   <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
                     {Object.entries(e.snapshot).map(([k, v]) => (
                       <div key={k} className="min-w-0">
-                        <dt className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-mute">{tx(`fl_${k}`)}</dt>
+                        <dt className="text-xs font-semibold text-ink-mute">{tx(`fl_${k}`)}</dt>
                         <dd className="break-words text-ink">{displayValue(k, v, tx, lang)}</dd>
                       </div>
                     ))}

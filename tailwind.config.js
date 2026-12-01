@@ -1,6 +1,9 @@
 /** @type {import('tailwindcss').Config} */
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`
+
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  darkMode: 'class',
   theme: {
     extend: {
       fontFamily: {
@@ -9,13 +12,22 @@ export default {
         mono: ['"JetBrains Mono"', 'Menlo', 'monospace'],
       },
       colors: {
-        canvas: '#F5F7FB',
-        ink: { DEFAULT: '#0F1A33', soft: '#51607C', mute: '#8591A8' },
-        navy: { DEFAULT: '#2F5BEA', hover: '#2449C4' },
-        line: '#E5E9F2',
+        canvas: v('canvas'),
+        surface: { DEFAULT: v('surface'), 2: v('surface-2') },
+        ink: { DEFAULT: v('ink'), soft: v('ink-soft'), mute: v('ink-mute') },
+        navy: { DEFAULT: v('navy'), hover: v('navy-hover') },
+        line: v('line'),
       },
       boxShadow: {
         card: '0 1px 2px rgba(15,26,51,0.04), 0 8px 24px -14px rgba(15,26,51,0.10)',
+      },
+      keyframes: {
+        'page-in': { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+        'pop-in': { from: { opacity: '0', transform: 'translateY(-4px) scale(0.98)' }, to: { opacity: '1', transform: 'translateY(0) scale(1)' } },
+      },
+      animation: {
+        'page-in': 'page-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'pop-in': 'pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both',
       },
     },
   },

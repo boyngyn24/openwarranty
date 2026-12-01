@@ -1,7 +1,7 @@
 /** File-backed stores for local development (Bun). Production uses store-supabase.ts. */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { newShareId, type BackupRecord, type Stores } from './stores.ts'
+import { MEDIA_MAX_FILES, MEDIA_MAX_TOTAL, newShareId, type BackupRecord, type Stores } from './stores.ts'
 
 function jsonFile<T>(file: string, fallback: T) {
   let data: T = fallback
@@ -78,6 +78,47 @@ export function fileStores(dir = './data'): Stores {
       async del(address) {
         delete backups.get()[address]
         backups.save()
+      },
+    },
+    media: {
+      async list(address) {
+        const d = `${dir}/media/u/${address}`
+        if (!existsSync(d)) return []
+        return readdirSync(d).map((docId) => ({ docId, size: statSync(`${d}/${docId}`).size }))
+      },
+      async get(address, docId) {
+        const f = `${dir}/media/u/${address}/${docId}`
+        return existsSync(f) ? new Uint8Array(readFileSync(f)) : null
+      },
+      async put(address, docId, bytes) {
+        const d = `${dir}/media/u/${address}`
+        mkdirSync(d, { recursive: true })
+        const others = readdirSync(d).filter((n) => n !== docId)
+        const total = others.reduce((sum, n) => sum + statSync(`${d}/${n}`).size, 0)
+        if (others.length + 1 > MEDIA_MAX_FILES || total + bytes.length > MEDIA_MAX_TOTAL) return 'quota'
+        writeFileSync(`${d}/${docId}`, bytes)
+        return 'ok'
+      },
+      async del(address, docId) {
+        const f = `${dir}/media/u/${address}/${docId}`
+        if (existsSync(f)) unlinkSync(f)
+      },
+      async delAll(address) {
+        rmSync(`${dir}/media/u/${address}`, { recursive: true, force: true })
+      },
+      async publicCreate(bytes) {
+        const d = `${dir}/media/p`
+        mkdirSync(d, { recursive: true })
+        let id = newShareId()
+        while (existsSync(`${d}/${id}`)) id = newShareId()
+        writeFileSync(`${d}/${id}`, bytes)
+        return id
+      },
+      async publicGet(id) {
+        const f = `${dir}/media/p/${id}`
+        if (!existsSync(f)) return null
+        if (Date.now() - statSync(f).mtimeMs > 180 * DAY) return null
+        return new Uint8Array(readFileSync(f))
       },
     },
     limiter: {

@@ -36,7 +36,7 @@ function Block({ b }: { b: DocBlock }) {
       return (
         <div className="overflow-x-auto rounded-xl ring-1 ring-line">
           <table className="w-full min-w-[420px] text-left text-sm">
-            <thead className="bg-canvas text-[11px] font-bold uppercase tracking-[0.1em] text-ink-mute">
+            <thead className="bg-canvas text-xs font-semibold text-ink-mute">
               <tr>
                 {b.head.map((h) => (
                   <th key={h} className="px-4 py-2.5">
@@ -119,14 +119,14 @@ export default function Docs() {
 
       <div className="grid gap-6 lg:grid-cols-[210px_1fr]">
         <nav aria-label={t('docsOnPage')} className="lg:sticky lg:top-24 lg:self-start">
-          <div className="mb-2 hidden px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-ink-mute lg:block">{t('docsOnPage')}</div>
+          <div className="mb-2 hidden px-3 text-xs font-semibold text-ink-mute lg:block">{t('docsOnPage')}</div>
           <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
             {sections.map((s) => (
               <li key={s.id} className="shrink-0">
                 <button
                   onClick={() => go(s.id)}
                   aria-current={active === s.id}
-                  className={`min-h-[40px] w-full rounded-xl px-3 text-left text-sm font-semibold transition ${active === s.id ? 'bg-navy/10 text-navy' : 'text-ink-soft hover:bg-white'}`}
+                  className={`min-h-[40px] w-full rounded-xl px-3 text-left text-sm font-semibold transition ${active === s.id ? 'bg-navy/10 text-navy' : 'text-ink-soft hover:bg-surface'}`}
                 >
                   {s.title}
                 </button>

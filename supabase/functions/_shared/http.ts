@@ -58,4 +58,23 @@ export async function readJson(req: Request, maxBytes: number): Promise<Record<s
   }
 }
 
+/** Reads a raw body of at most `maxBytes`, or returns null. */
+export async function readBytes(req: Request, maxBytes: number): Promise<Uint8Array | null> {
+  const declared = Number(req.headers.get('content-length') ?? 0)
+  if (declared > maxBytes) {
+    // Drain first: answering while the body is unread makes the Edge gateway reply 503.
+    if (declared <= 4 * 1024 * 1024) await req.arrayBuffer().catch(() => undefined)
+    return null
+  }
+  try {
+    const buf = new Uint8Array(await req.arrayBuffer())
+    return buf.length > 0 && buf.length <= maxBytes ? buf : null
+  } catch {
+    return null
+  }
+}
+
+export const bytesResponse = (bytes: Uint8Array) =>
+  new Response(bytes as unknown as BodyInit, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'private, no-store' } })
+
 export const str = (v: unknown, max = 4096): string | null => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null)

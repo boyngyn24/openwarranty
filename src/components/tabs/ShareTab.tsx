@@ -6,17 +6,22 @@ import { displayValue } from '@/lib/format'
 import { allSelection, buildPassport, defaultSelection, encodePassport, type Selection } from '@/lib/passport'
 import { getShareBase } from '@/lib/share'
 import { createShortShare } from '@/lib/shortlink'
+import { coverDoc } from '@/components/ProductPhoto'
+import { getImage } from '@/lib/images'
+import { uploadCover } from '@/lib/media'
 import { useRecords } from '@/lib/useRecords'
 import type { Product } from '@/lib/types'
 
 export default function ShareTab({ product }: { product: Product }) {
   const { t, tx, lang } = useT()
-  const { log } = useRecords()
+  const { log, address } = useRecords()
   const [sel, setSel] = useState<Selection>(() => defaultSelection(product))
   const [base, setBase] = useState<string | null>(null)
   const [share, setShare] = useState<{ kind: 'short'; id: string; key: string } | { kind: 'long'; hash: string } | null>(null)
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [withCover, setWithCover] = useState(false)
+  const hasCover = Boolean(coverDoc(product))
 
   useEffect(() => {
     let alive = true
@@ -44,12 +49,25 @@ export default function ShareTab({ product }: { product: Product }) {
       const full: Selection = {}
       for (const ev of product.events) full[ev.eventKey] = chosen(ev.eventKey, Object.keys(ev.snapshot))
       const payload = buildPassport(product, full)
+      const cover = coverDoc(product)
+      let coverFailed = false
+      if (withCover && cover && address) {
+        try {
+          const thumb = (await getImage(address, cover.id))?.thumb
+          if (thumb) payload.cv = await uploadCover(thumb)
+        } catch {
+          coverFailed = true
+        }
+      }
       try {
         const { id, key } = await createShortShare(payload)
         setShare({ kind: 'short', id, key })
       } catch {
+        // the long link cannot carry a cover: it would not fit
+        delete payload.cv
         setShare({ kind: 'long', hash: await encodePassport(payload) })
       }
+      if (coverFailed) toast.error(t('shCoverFailed'))
       const shown = Object.values(full).reduce((n, f) => n + f.length, 0)
       log({ kind: 'share_created', productId: product.id, productName: product.core.name, detail: `${shown}` })
     } finally {
@@ -111,7 +129,7 @@ export default function ShareTab({ product }: { product: Product }) {
                         <label className="flex min-h-[40px] cursor-pointer items-start gap-2 py-1.5 text-sm">
                           <input type="checkbox" className="mt-1" checked={on.includes(f)} onChange={() => toggle(ev.eventKey, f)} />
                           <span className="min-w-0">
-                            <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-ink-mute">{tx(`fl_${f}`)}</span>
+                            <span className="block text-xs font-semibold text-ink-mute">{tx(`fl_${f}`)}</span>
                             <span className="block truncate text-ink">{displayValue(f, ev.snapshot[f], tx, lang)}</span>
                           </span>
                         </label>
@@ -124,6 +142,13 @@ export default function ShareTab({ product }: { product: Product }) {
           </ul>
         )}
         <p className="text-xs text-ink-mute">{t('shUnanchoredNote')}</p>
+        <label className={`flex items-start gap-2 text-sm ${hasCover ? '' : 'opacity-60'}`}>
+          <input type="checkbox" className="mt-1" checked={withCover && hasCover} disabled={!hasCover} onChange={(e) => setWithCover(e.target.checked)} />
+          <span>
+            <span className="block font-semibold">{t('shCover')}</span>
+            <span className="block text-xs text-ink-mute">{hasCover ? t('shCoverWarn') : t('shCoverNone')}</span>
+          </span>
+        </label>
         <button className="btn-primary" onClick={() => void create()} disabled={busy || !base || product.events.length === 0}>
           {busy ? t('loading') : t('shCreate')}
         </button>

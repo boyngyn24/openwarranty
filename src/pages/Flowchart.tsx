@@ -76,7 +76,7 @@ export default function Flowchart() {
             aria-pressed={view === v}
             onClick={() => setView(v)}
             className={`min-h-[44px] rounded-full border px-5 text-sm font-semibold transition ${
-              view === v ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-soft hover:text-ink'
+              view === v ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-soft hover:text-ink'
             }`}
           >
             {VIEW_TEXT[lang][v].chip}

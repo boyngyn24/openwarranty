@@ -32,7 +32,7 @@ Personal warranty manager for electronics (Vietnam-first), evolving toward an op
 
 ## Backend
 
-- One request handler (`supabase/functions/_shared/router.ts`) serves `/shares`, `/circle/*`, `/backup/*`. `server/index.ts` wraps it for local dev (file stores); `supabase/functions/api/index.ts` wraps it for Supabase (Postgres stores).
+- One request handler (`supabase/functions/_shared/router.ts`) serves `/shares`, `/circle/*`, `/backup/*`, `/media/*`. `server/index.ts` wraps it for local dev (file stores); `supabase/functions/api/index.ts` wraps it for Supabase (Postgres stores).
 - Deploy: `bun run scripts/deploy-supabase.ts [migrate|secrets|function|all]` (uses the Management API, needs `SUPABASE_ACCESS_TOKEN`). Tests: `API_TEST_BASE=supabase bun run scripts/test-api.ts`, `VITE_API_BASE=... bun run scripts/test-backup.ts`.
 - Supabase project ref is derived from `VITE_SUPABASE_URL` (the `SUPABASE_PROJECT_REF` value is not used).
 - Preview runs against the deployed function through the Vite proxy when `API_PROXY_TARGET` is set in `.env`.
@@ -54,3 +54,4 @@ bun run check
 ```
 
 Share links must be built with `getShareBase()` from `src/lib/share.ts`.
+- Photos: kept in IndexedDB (`src/lib/images.ts`), processed on pick (`src/lib/docs.ts`). With the backup unlocked they are AES-GCM encrypted with the backup key and stored in the private `media` bucket via `/media/*` (`src/lib/media.ts`, `syncPhotos` in `backupState.ts`). Limits: 700 KB per photo, 300 photos and 50 MB per wallet. A shared passport may carry an encrypted cover (`cv` in the payload, `/media/public/*`, 180 days).

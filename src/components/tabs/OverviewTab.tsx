@@ -14,7 +14,7 @@ const REMINDER_OPTIONS = [60, 30, 14, 7, 3, 1]
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-mute">{label}</dt>
+      <dt className="text-xs font-semibold text-ink-mute">{label}</dt>
       <dd className="break-words text-[15px] text-ink">{children}</dd>
     </div>
   )
@@ -98,7 +98,7 @@ export default function OverviewTab({ product }: { product: Product }) {
                 onClick={() => toggleDay(d)}
                 aria-pressed={product.reminder.days.includes(d)}
                 className={`min-h-[40px] rounded-xl px-3.5 text-sm font-semibold tabular-nums transition disabled:opacity-40 ${
-                  product.reminder.days.includes(d) ? 'bg-navy text-white' : 'bg-white text-ink-soft ring-1 ring-line'
+                  product.reminder.days.includes(d) ? 'bg-navy text-white' : 'bg-surface text-ink-soft ring-1 ring-line'
                 }`}
               >
                 {d}

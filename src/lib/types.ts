@@ -28,7 +28,7 @@ export const CATEGORIES = [
 ] as const
 export type Category = (typeof CATEGORIES)[number]
 
-export const DOC_KINDS = ['receipt', 'warranty_card', 'repair_invoice', 'other'] as const
+export const DOC_KINDS = ['photo', 'receipt', 'warranty_card', 'repair_invoice', 'other'] as const
 export type DocKind = (typeof DOC_KINDS)[number]
 
 export interface DocumentMeta {
@@ -39,6 +39,8 @@ export interface DocumentMeta {
   sha256: string
   kind: DocKind
   addedAt: number
+  /** True when a resized copy of this image is kept on this device. */
+  hasImage?: boolean
 }
 
 export interface PurchaseInfo {

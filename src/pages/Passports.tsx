@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ExternalLink, Share2 } from 'lucide-react'
 import { useT } from '@/i18n'
-import ProductIcon from '@/components/ProductIcon'
+import ProductPhoto from '@/components/ProductPhoto'
 import { decodePassport } from '@/lib/passport'
 import { loadShortShare } from '@/lib/shortlink'
 import { useRecords } from '@/lib/useRecords'
@@ -62,7 +62,6 @@ export default function Passports() {
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-3xl font-semibold tracking-tight">{t('navPassports')}</h1>
-        <p className="mt-1 text-sm text-ink-soft">{t('pasSub')}</p>
       </div>
 
       <form onSubmit={(e) => void open(e)} className="card space-y-3 p-5">
@@ -88,7 +87,7 @@ export default function Passports() {
               .filter((p) => !p.archived)
               .map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
-                  <ProductIcon category={p.core.category} />
+                  <ProductPhoto product={p} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">{p.core.name}</div>
                     <div className="font-mono text-xs text-ink-mute">

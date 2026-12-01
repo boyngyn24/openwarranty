@@ -5,6 +5,8 @@ import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useT } from '@/i18n'
 import { FilePicker, SelectField, TextAreaField, TextField } from '@/components/Field'
+import PhotoPicker from '@/components/PhotoPicker'
+import { commitImages } from '@/lib/images'
 import { createProduct } from '@/lib/records'
 import { useRecords } from '@/lib/useRecords'
 import { CATEGORIES, type Category, type DocumentMeta } from '@/lib/types'
@@ -15,7 +17,8 @@ const CURRENCIES = ['VND', 'USD', 'EUR']
 export default function ProductForm() {
   const { t, tx } = useT()
   const navigate = useNavigate()
-  const { upsertProduct, log } = useRecords()
+  const { upsertProduct, log, address } = useRecords()
+  const [photos, setPhotos] = useState<DocumentMeta[]>([])
 
   const [name, setName] = useState('')
   const [category, setCategory] = useState<Category>('smartphone')
@@ -70,9 +73,15 @@ export default function ProductForm() {
       warranty: hasWarranty
         ? { provider: wProvider.trim(), type: wType.trim(), start: wStart || pDate, end: wEnd, terms: wTerms.trim() }
         : undefined,
-      documents: [...receipts, ...cards],
+      documents: [...photos, ...receipts, ...cards],
     })
     upsertProduct(product)
+    if (address) {
+      commitImages(
+        address,
+        product.documents.filter((d) => d.hasImage).map((d) => d.id),
+      ).catch(() => toast.error(t('imgSaveFailed')))
+    }
     log({ kind: 'product_registered', productId: product.id, productName: product.core.name, eventType: 'PRODUCT_REGISTERED' })
     toast.success(t('created'))
     void navigate(`/products/${product.id}`)
@@ -84,6 +93,11 @@ export default function ProductForm() {
         <ArrowLeft size={16} /> {t('back')}
       </Link>
       <h1 className="font-display text-3xl font-semibold tracking-tight">{t('formNewTitle')}</h1>
+
+      <section className="card space-y-3 p-5">
+        <h2 className="font-display text-lg font-semibold">{t('fPhotos')}</h2>
+        <PhotoPicker docs={photos} onChange={setPhotos} />
+      </section>
 
       <section className="card space-y-4 p-5">
         <h2 className="font-display text-lg font-semibold">{t('secProduct')}</h2>

@@ -21,8 +21,8 @@ export default function Modal({ title, onClose, children }: { title: string; onC
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[90dvh] w-full max-w-lg animate-pop-in flex-col rounded-t-3xl border border-line bg-surface shadow-2xl sm:rounded-3xl">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <h2 className="font-display text-lg font-semibold tracking-tight">{title}</h2>
           <button ref={closeRef} onClick={onClose} aria-label={t('close')} className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-soft hover:bg-canvas">
