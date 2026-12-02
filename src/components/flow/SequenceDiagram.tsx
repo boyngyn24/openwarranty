@@ -7,12 +7,12 @@ import { MONO, typeFill, typeStroke } from '@/lib/flowTheme'
 export const SEQ_STEPS = MESSAGES.length
 
 const W = 1080
-const PART_Y = 72
+const PART_Y = 56
 const PART_H = 60
 const PART_W = 113
-const GAP = 30
-const FIRST = 40
-const SEG_GAP = 12
+const GAP = 24
+const FIRST = 34
+const SEG_GAP = 10
 const TOP = 150
 const col = (i: number) => 118.5 + 140.5 * i
 const idx = (id: string) => PARTICIPANTS.findIndex((p) => p.id === id)

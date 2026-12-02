@@ -88,7 +88,7 @@ export default function FlowDiagram({
         return (
           <g key={lane.id}>
             <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={20} strokeWidth={ex ? 1.4 : 1.1} strokeDasharray="8 7" style={{ fill: ex ? 'color-mix(in srgb, var(--t-policy) 7%, transparent)' : 'var(--fs-lane)', stroke: ex ? 'var(--t-policy)' : 'var(--fs-line)' }} />
-            <text x={b.x + 22} y={b.y + 27} fontFamily={MONO} fontSize={12} fontWeight={700} style={{ fill: ex ? 'var(--t-policy)' : 'var(--fs-dim)' }}>
+            <text x={b.x + 22} y={b.y + 24} fontFamily={MONO} fontSize={12} fontWeight={700} style={{ fill: ex ? 'var(--t-policy)' : 'var(--fs-dim)' }}>
               {lane.num} / {ft.lanes[lane.id]}
             </text>
           </g>

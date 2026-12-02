@@ -51,12 +51,14 @@ export default function FlowStage({
   const [pinned, setPinned] = useState<number | null>(null)
   const [present, setPresent] = useState(false)
   const [tick, setTick] = useState(0)
-  const [zoomIdx, setZoomIdx] = useState(1) // 100%: readable text; the box follows the active step
+  const [zoomIdx, setZoomIdx] = useState(0) // fit: the whole flow is visible at once, no inner scrolling
 
   const playing = live && pinned === null
   const highlight = live || pinned !== null
   const step = pinned ?? (live ? Math.min(tick, steps - 1) : steps - 1)
-  const percent = highlight ? Math.round(((step + 1) / steps) * 100) : 100
+  const fraction = highlight ? (step + 1) / steps : 1
+  const percent = Math.round(fraction * 100)
+  const smooth = playing && tick > 0 && tick < steps
   const fit = ZOOMS[zoomIdx] === 0
 
   useEffect(() => {
@@ -116,7 +118,7 @@ export default function FlowStage({
     e.preventDefault()
   }
 
-  const boxHeight = present ? 'max(300px, calc(100dvh - 330px))' : 'clamp(340px, 58vh, 640px)'
+  const boxHeight = present ? 'max(300px, calc(100dvh - 330px))' : 'clamp(380px, 74vh, 800px)'
 
   const section = (
     <section
@@ -187,7 +189,8 @@ export default function FlowStage({
           background: 'var(--fs-panel)',
           backgroundImage: 'linear-gradient(var(--fs-grid) 1px, transparent 1px), linear-gradient(90deg, var(--fs-grid) 1px, transparent 1px)',
           backgroundSize: '40px 40px',
-          height: boxHeight,
+          height: fit || ZOOMS[zoomIdx] > 1 ? boxHeight : undefined,
+          overflowY: fit || ZOOMS[zoomIdx] > 1 ? 'auto' : 'hidden',
         }}
       >
         <div style={fit ? { height: '100%' } : { width: `${ZOOMS[zoomIdx] * 100}%`, minWidth: 640 }}>{children({ live: highlight, step, theme, fit })}</div>
@@ -216,8 +219,28 @@ export default function FlowStage({
             onKeyDown={onBarKey}
             className="group relative mx-1 flex h-7 min-w-0 flex-1 cursor-pointer items-center"
           >
-            <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'color-mix(in srgb, var(--fs-text) 14%, transparent)' }}>
-              <div className="h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${percent}%`, background: 'var(--fs-progress)' }} />
+            <div className="relative h-2 w-full rounded-full" style={{ background: 'color-mix(in srgb, var(--fs-text) 14%, transparent)' }}>
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${fraction * 100}%`,
+                  background: 'var(--fs-progress)',
+                  transition: smooth ? `width ${STEP_MS}ms linear` : 'width 220ms ease-out',
+                }}
+              />
+              {Array.from({ length: steps - 1 }, (_, i) => (
+                <span key={i} aria-hidden className="absolute top-0 h-full w-px" style={{ left: `${((i + 1) / steps) * 100}%`, background: 'var(--fs-panel)', opacity: 0.85 }} />
+              ))}
+              <span
+                aria-hidden
+                className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 transition-transform group-hover:scale-125 group-focus-visible:scale-125"
+                style={{
+                  left: `${fraction * 100}%`,
+                  background: 'var(--fs-progress)',
+                  borderColor: 'var(--fs-panel)',
+                  transition: smooth ? `left ${STEP_MS}ms linear, transform 150ms` : 'left 220ms ease-out, transform 150ms',
+                }}
+              />
             </div>
           </div>
           <span className="w-10 shrink-0 text-right font-mono text-xs font-semibold tabular-nums" style={{ color: 'var(--fs-progress)' }}>

@@ -15,14 +15,13 @@ import {
 } from 'lucide-react'
 import { useT } from '@/i18n'
 import type { DictKey } from '@/i18n/en'
-import { useDescribe } from '@/components/ActivityTimeline'
 import StairsTimeline, { type StairItem } from '@/components/StairsTimeline'
 import { useActivity, type ActivityEntry } from '@/lib/activity'
 import { formatDateTime } from '@/lib/format'
 import { useRecords } from '@/lib/useRecords'
 
 /** How many of the latest steps the staircase shows. Older ones stay in the Flowchart page timeline. */
-const MAX_STEPS = 8
+const MAX_STEPS = 6
 
 const BY_EVENT: Record<string, LucideIcon> = {
   PRODUCT_REGISTERED: Package,
@@ -51,7 +50,6 @@ export default function ProductStairs({ productId }: { productId: string }) {
   const { t, tx, lang } = useT()
   const { address } = useRecords()
   const entries = useActivity(address)
-  const describe = useDescribe()
 
   const mine = entries.filter((e) => e.productId === productId).sort((a, b) => a.ts - b.ts)
   const shown = mine.slice(-MAX_STEPS)
@@ -59,9 +57,9 @@ export default function ProductStairs({ productId }: { productId: string }) {
     id: e.id,
     icon: iconFor(e),
     title: tx(`act_${e.kind}` as DictKey),
-    sub: describe(e) || undefined,
+    sub: e.eventType ? tx(`ev_${e.eventType}` as DictKey) : undefined,
     time: formatDateTime(e.ts, lang),
-    done: e.tone === 'success',
+    tone: e.tone === 'success' ? 'success' : e.tone === 'error' ? 'error' : 'info',
   }))
 
   return (

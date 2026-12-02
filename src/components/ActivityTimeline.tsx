@@ -6,12 +6,13 @@ import type { DictKey } from '@/i18n/en'
 import { ARC_CHAIN_ID } from '@/contracts/registry'
 import { buildTxExplorerUrl } from '@/onchain-facts'
 import type { ActivityEntry, ActivityTone } from '@/lib/activity'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 
 const ERR_DETAIL: Record<string, DictKey> = {
   rejected: 'errRejected',
   funds: 'errFunds',
   wrongController: 'errWrongController',
+  sequence: 'errSequence',
   reverted: 'errReverted',
   expired: 'errExpired',
   'no-log': 'errReverted',
@@ -45,9 +46,34 @@ export function useDescribe() {
   }
 }
 
+const GROUP_WINDOW = 10 * 60 * 1000
+
+interface Row {
+  first: ActivityEntry
+  items: ActivityEntry[]
+}
+
+/** Consecutive entries of the same kind for the same product within ten minutes collapse into one row. */
+function collapse(entries: ActivityEntry[]): Row[] {
+  const rows: Row[] = []
+  for (const e of entries) {
+    const last = rows[rows.length - 1]
+    const prev = last?.items[last.items.length - 1]
+    if (last && prev && prev.kind === e.kind && prev.productId === e.productId && prev.ts - e.ts <= GROUP_WINDOW) last.items.push(e)
+    else rows.push({ first: e, items: [e] })
+  }
+  return rows
+}
+
+const TITLE_TONE: Record<ActivityTone, string> = {
+  info: 'text-ink',
+  success: 'text-ink',
+  error: 'text-red-500',
+}
+
 export default function ActivityTimeline({
   entries,
-  limit = 30,
+  limit = 14,
   showProduct = true,
 }: {
   entries: ActivityEntry[]
@@ -57,70 +83,81 @@ export default function ActivityTimeline({
   const { t, tx, lang } = useT()
   const describe = useDescribe()
   const [shown, setShown] = useState(limit)
+  const rows = useMemo(() => collapse(entries), [entries])
 
   const groups = useMemo(() => {
-    const out: { day: string; items: ActivityEntry[] }[] = []
-    for (const e of entries.slice(0, shown)) {
-      const day = new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'full' }).format(e.ts)
+    const dayFmt = new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'medium' })
+    const out: { day: string; rows: Row[] }[] = []
+    for (const r of rows.slice(0, shown)) {
+      const day = dayFmt.format(r.first.ts)
       const last = out[out.length - 1]
-      if (last && last.day === day) last.items.push(e)
-      else out.push({ day, items: [e] })
+      if (last && last.day === day) last.rows.push(r)
+      else out.push({ day, rows: [r] })
     }
     return out
-  }, [entries, shown, lang])
+  }, [rows, shown, lang])
 
   if (entries.length === 0) return <p className="text-sm text-ink-soft">{t('activityEmpty')}</p>
 
+  const timeFmt = new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-GB', { hour: '2-digit', minute: '2-digit' })
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {groups.map((g) => (
         <section key={g.day}>
-          <h3 className="mb-2 text-xs font-semibold text-ink-mute">{g.day}</h3>
-          <ol className="relative space-y-3 border-l-2 border-line pl-5">
-            {g.items.map((e) => {
-              const extra = describe(e)
+          <h3 className="mb-1 text-xs font-medium text-ink-mute">{g.day}</h3>
+          <ol className="divide-y divide-line/60 rounded-lg border border-line/70">
+            {g.rows.map(({ first: e, items }) => {
+              const extras = [...new Set(items.map(describe).filter(Boolean))]
+              const extra = extras.join(', ')
+              const tx0 = items.find((i) => i.txHash)?.txHash
               return (
-                <li key={e.id} className="relative">
-                  {/* unslop-anything-ignore status-dot */}
-                  <span className={`absolute -left-[27px] top-1.5 h-3 w-3 rounded-full border-2 border-canvas ${DOT[e.tone]}`} />
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <span className="text-[15px] font-semibold text-ink">{tx(`act_${e.kind}`)}</span>
-                    <time className="text-xs tabular-nums text-ink-mute">{formatDateTime(e.ts, lang)}</time>
+                <li key={e.id} className="grid grid-cols-[3rem_1fr_auto] items-center gap-2 px-3 py-1.5 text-sm" title={extra || undefined}>
+                  <time className="text-xs tabular-nums text-ink-mute">{timeFmt.format(e.ts)}</time>
+                  <div className="flex min-w-0 items-center gap-2">
+                    {/* unslop-anything-ignore status-dot */}
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[e.tone]}`} />
+                    <span className={`shrink-0 font-semibold ${TITLE_TONE[e.tone]}`}>{tx(`act_${e.kind}`)}</span>
+                    <span className="min-w-0 truncate text-ink-soft">
+                      {showProduct && e.productName && (
+                        <>
+                          {e.productId ? (
+                            <Link to={`/products/${e.productId}`} className="font-medium text-navy hover:underline">
+                              {e.productName}
+                            </Link>
+                          ) : (
+                            e.productName
+                          )}
+                          {extra ? ' · ' : ''}
+                        </>
+                      )}
+                      {extra}
+                    </span>
                   </div>
-                  <div className="text-sm text-ink-soft">
-                    {showProduct && e.productName && (
-                      <>
-                        {e.productId ? (
-                          <Link to={`/products/${e.productId}`} className="font-medium text-navy hover:underline">
-                            {e.productName}
-                          </Link>
-                        ) : (
-                          e.productName
-                        )}
-                        {extra ? ' · ' : ''}
-                      </>
+                  <div className="flex items-center gap-2">
+                    {items.length > 1 && <span className="rounded-md bg-surface-2 px-1.5 text-xs font-semibold tabular-nums text-ink-soft">×{items.length}</span>}
+                    {tx0 && (
+                      <a
+                        href={buildTxExplorerUrl(ARC_CHAIN_ID, tx0)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-ink-mute transition hover:text-navy"
+                        aria-label={t('viewOnExplorer')}
+                        title={t('viewOnExplorer')}
+                      >
+                        <ExternalLink size={14} />
+                      </a>
                     )}
-                    <span className="break-words">{extra}</span>
                   </div>
-                  {e.txHash && (
-                    <a
-                      href={buildTxExplorerUrl(ARC_CHAIN_ID, e.txHash)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-0.5 inline-flex min-h-[32px] items-center gap-1 text-xs font-semibold text-navy hover:underline"
-                    >
-                      <ExternalLink size={12} /> {t('viewOnExplorer')}
-                    </a>
-                  )}
                 </li>
               )
             })}
           </ol>
         </section>
       ))}
-      {entries.length > shown && (
-        <button className="btn-ghost" onClick={() => setShown((n) => n + 30)}>
-          {t('activityShowMore')} ({entries.length - shown})
+      {rows.length > shown && (
+        <button className="btn-ghost" onClick={() => setShown((n) => n + 14)}>
+          {t('activityShowMore')} ({rows.length - shown})
         </button>
       )}
     </div>

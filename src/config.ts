@@ -5,7 +5,7 @@
 
 import { http, createConfig } from 'wagmi'
 import { arcTestnet } from 'viem/chains'
-import { injected } from 'wagmi/connectors'
+import { coinbaseWallet, injected, walletConnect } from 'wagmi/connectors'
 import { requireChain } from '@/onchain-facts'
 import { registerChain } from './tracing'
 
@@ -14,9 +14,38 @@ const ARC_RPC = requireChain(arcTestnet.id).rpcUrls[0]
 // Pre-register chain RPC URLs so trace events show correct chain names immediately
 registerChain(arcTestnet.id, ARC_RPC)
 
+/**
+ * Any EVM wallet can connect:
+ * - injected: every browser wallet (MetaMask, Rabby, Brave, OKX, Phantom...). wagmi lists each one it discovers
+ *   through EIP-6963 and keeps a generic fallback for older extensions.
+ * - Coinbase Wallet: extension, mobile app and smart wallet.
+ * - WalletConnect: hundreds of mobile and hardware wallets by QR code. It needs a free project id from
+ *   cloud.reown.com in VITE_WALLETCONNECT_PROJECT_ID; without it this option is simply not offered.
+ */
+const WC_PROJECT_ID = (import.meta.env.VITE_WALLETCONNECT_PROJECT_ID as string | undefined)?.trim()
+
+export const walletConnectEnabled = Boolean(WC_PROJECT_ID)
+
 export const config = createConfig({
   chains: [arcTestnet],
-  connectors: [injected()],
+  connectors: [
+    injected(),
+    coinbaseWallet({ appName: 'OpenWarranty' }),
+    ...(WC_PROJECT_ID
+      ? [
+          walletConnect({
+            projectId: WC_PROJECT_ID,
+            showQrModal: false,
+            metadata: {
+              name: 'OpenWarranty',
+              description: 'Personal warranty records with proof on Arc',
+              url: typeof window === 'undefined' ? 'https://openwarranty.vercel.app' : window.location.origin,
+              icons: [],
+            },
+          }),
+        ]
+      : []),
+  ],
   transports: {
     [arcTestnet.id]: http(ARC_RPC),
   },

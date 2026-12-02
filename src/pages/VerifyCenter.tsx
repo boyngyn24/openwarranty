@@ -8,13 +8,14 @@ import { AnchorBadge, VerifyBadge } from '@/components/Badges'
 import { ARC_CHAIN_ID } from '@/contracts/registry'
 import { eventTypeIndex, recomputeLocal } from '@/lib/commitment'
 import { formatDateTime } from '@/lib/format'
+import { confirmFromChain } from '@/lib/anchor'
 import { useRecords } from '@/lib/useRecords'
 import { verifyAgainstChain, type VerifyResult } from '@/lib/verify'
 import type { LifecycleEvent, Product } from '@/lib/types'
 
 export default function VerifyCenter() {
   const { t, tx, lang } = useT()
-  const { products, log } = useRecords()
+  const { products, log, updateProduct } = useRecords()
   const client = usePublicClient({ chainId: ARC_CHAIN_ID })
   const [results, setResults] = useState<Record<string, VerifyResult | 'loading'>>({})
   const [running, setRunning] = useState(false)
@@ -36,6 +37,7 @@ export default function VerifyCenter() {
       eventType: eventTypeIndex(e.type),
     })
     setResults((r) => ({ ...r, [e.eventKey]: res }))
+    if (res.state === 'MATCH') confirmFromChain(updateProduct, p.id, e, res.onchain ? res.onchain.anchoredAt * 1000 : undefined)
     const kind = res.state === 'MATCH' ? 'verify_match' : res.state === 'MISMATCH' ? 'verify_mismatch' : res.state === 'NOT_ANCHORED' ? 'verify_not_anchored' : 'verify_error'
     log({ kind, productId: p.id, productName: p.core.name, eventType: e.type })
   }

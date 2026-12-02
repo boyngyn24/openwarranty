@@ -1,14 +1,15 @@
 import { useCallback, useState } from 'react'
 import { useAccount, usePublicClient, useSwitchChain, useWriteContract } from 'wagmi'
-import { parseEventLogs, type Hex } from 'viem'
+import { parseEventLogs, zeroAddress, type Hex, type PublicClient } from 'viem'
 import { ARC_CHAIN_ID, REGISTRY_ABI, REGISTRY_ADDRESS } from '@/contracts/registry'
 import { circleAnchor } from './circleSession'
 import { useSession } from './session'
 import { logActivity, type ActivityInput } from './activity'
 import { eventTypeIndex } from './commitment'
+import { readOnchainEvent } from './verify'
 import type { AnchorState, LifecycleEvent, Product } from './types'
 
-export type AnchorErrorKind = 'rejected' | 'funds' | 'wrongController' | 'reverted' | 'network' | 'noContract' | 'expired' | 'unknown'
+export type AnchorErrorKind = 'rejected' | 'funds' | 'wrongController' | 'sequence' | 'reverted' | 'network' | 'noContract' | 'expired' | 'unknown'
 
 /** A short, single-line reason taken from the raw error, for display next to a failed anchor. */
 export function errorDetail(e: unknown): string {
@@ -30,6 +31,37 @@ export function classifyError(e: unknown): AnchorErrorKind {
 
 /** Events currently being submitted from this tab, so a stale PENDING row can be told apart from a live one. */
 const inFlight = new Set<string>()
+
+type Diagnosis = { kind: 'adopt'; anchoredAt: number } | { kind: AnchorErrorKind; detail: string }
+
+/**
+ * A rejected simulation often carries no revert data. Ask the registry directly why: the event may already be
+ * on chain (then the local FAILED row is simply stale), another wallet may control the product, or earlier
+ * events may be missing so the version does not follow.
+ */
+async function diagnose(client: PublicClient, product: Product, ev: LifecycleEvent, me: string): Promise<Diagnosis | undefined> {
+  const registry = REGISTRY_ADDRESS
+  if (!registry) return undefined
+  const stored = await readOnchainEvent(client, ev.eventKey as Hex)
+  if (stored) {
+    if (stored.commitment.toLowerCase() === ev.commitment.toLowerCase()) return { kind: 'adopt', anchoredAt: stored.anchoredAt * 1000 }
+    return { kind: 'reverted', detail: 'event key already used by different content' }
+  }
+  const productKey = product.productKey as Hex
+  const [controller, count] = await Promise.all([
+    client.readContract({ address: registry, abi: REGISTRY_ABI, functionName: 'controllerOf', args: [productKey] }),
+    client.readContract({ address: registry, abi: REGISTRY_ABI, functionName: 'eventCountOf', args: [productKey] }),
+  ])
+  if (controller !== zeroAddress && controller.toLowerCase() !== me.toLowerCase()) return { kind: 'wrongController', detail: controller }
+  if (Number(count) + 1 !== ev.version) return { kind: 'sequence', detail: `chain has ${count} event(s), this is #${ev.version}` }
+  return undefined
+}
+
+/** The registry already holds this event with the same content: mark the local row confirmed. */
+export function confirmFromChain(update: UpdateProduct, productId: string, ev: LifecycleEvent, anchoredAtMs?: number) {
+  if (ev.anchor.status === 'CONFIRMED') return
+  patchAnchor(update, productId, ev.eventKey, { status: 'CONFIRMED', txHash: ev.anchor.txHash, anchoredAt: anchoredAtMs })
+}
 
 type UpdateProduct = (id: string, fn: (p: Product) => Product) => void
 
@@ -74,13 +106,28 @@ export function useAnchor(update: UpdateProduct) {
           ev.version,
           eventTypeIndex(ev.type),
         ] as const
-        await client.simulateContract({
-          address: registry,
-          abi: REGISTRY_ABI,
-          functionName: 'anchorEvent',
-          args,
-          account: address,
-        })
+        try {
+          await client.simulateContract({
+            address: registry,
+            abi: REGISTRY_ABI,
+            functionName: 'anchorEvent',
+            args,
+            account: address,
+          })
+        } catch (simErr) {
+          const d = await diagnose(client, product, ev, address).catch(() => undefined)
+          if (d?.kind === 'adopt') {
+            patchAnchor(update, product.id, key, { status: 'CONFIRMED', anchoredAt: d.anchoredAt })
+            note('anchor_confirmed', { detail: 'on-chain' })
+            return { ok: true }
+          }
+          if (d) {
+            patchAnchor(update, product.id, key, { status: 'FAILED', error: d.kind, detail: d.detail })
+            note('anchor_failed', { detail: d.kind })
+            return { ok: false, kind: d.kind, detail: d.detail }
+          }
+          throw simErr
+        }
         patchAnchor(update, product.id, key, { status: 'PENDING' })
         let hash: Hex
         if (kind === 'circle') {

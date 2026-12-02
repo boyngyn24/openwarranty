@@ -57,6 +57,7 @@ Other scripts: `bun run check` (lint and typecheck), `bun run contracts:build`, 
 | `CIRCLE_API_KEY` | Circle API key, server only. Needed for Google sign-in (the link service also hosts the `/circle/*` routes). Never commit it. |
 | `VITE_CIRCLE_APP_ID` | App ID from Circle Console, Wallets, User Controlled, Configurator. Needed for Google sign-in. |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth Web client ID, also entered in the Circle Console Social Logins settings. Needed for Google sign-in. |
+| `VITE_WALLETCONNECT_PROJECT_ID` | Optional. Free project id from cloud.reown.com. Adds WalletConnect (mobile and hardware wallets by QR code). Without it, browser wallets and Coinbase Wallet still connect. |
 | `VITE_API_BASE` | Optional. Backend base URL. Defaults to `/api` (the Vite proxy). In production use the Supabase Edge Function URL. |
 | `API_PROXY_TARGET` | Optional, local preview only. Send `/api` to the deployed Edge Function instead of the local server. |
 | `BACKUP_HMAC_SECRET` | Server secret (32+ characters) that signs backup sessions. Set as a Supabase function secret. |

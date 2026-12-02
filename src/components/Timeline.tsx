@@ -7,11 +7,11 @@ import { useT } from '@/i18n'
 import type { DictKey } from '@/i18n/en'
 import { ARC_CHAIN_ID } from '@/contracts/registry'
 import { buildTxExplorerUrl } from '@/onchain-facts'
-import { classifyError, useAnchor, type AnchorErrorKind } from '@/lib/anchor'
+import { classifyError, confirmFromChain, useAnchor, type AnchorErrorKind } from '@/lib/anchor'
 import { eventTypeIndex, recomputeLocal } from '@/lib/commitment'
 import { displayValue, formatDateTime, shortHex } from '@/lib/format'
 import { useRecords } from '@/lib/useRecords'
-import { verifyAgainstChain, type VerifyResult } from '@/lib/verify'
+import { readOnchainEvent, verifyAgainstChain, type VerifyResult } from '@/lib/verify'
 import type { LifecycleEvent, Product } from '@/lib/types'
 import { AnchorBadge, EvidenceBadge, VerifyBadge } from './Badges'
 
@@ -19,6 +19,7 @@ const ERR_KEY: Record<AnchorErrorKind, DictKey> = {
   rejected: 'errRejected',
   funds: 'errFunds',
   wrongController: 'errWrongController',
+  sequence: 'errSequence',
   reverted: 'errReverted',
   network: 'errNetwork',
   noContract: 'errNoContract',
@@ -34,6 +35,29 @@ export default function Timeline({ product }: { product: Product }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [results, setResults] = useState<Record<string, VerifyResult | 'loading'>>({})
   const [open, setOpen] = useState<string | null>(null)
+
+  // A row can say FAILED or not anchored while the registry already holds it (for example a receipt that
+  // came back too late). Quietly adopt what the chain says.
+  const unconfirmedKey = product.events.filter((e) => e.anchor.status !== 'CONFIRMED').map((e) => e.eventKey).join(',')
+  useEffect(() => {
+    if (!client || !unconfirmedKey) return
+    let alive = true
+    void (async () => {
+      for (const ev of product.events.filter((e) => e.anchor.status !== 'CONFIRMED').slice(0, 20)) {
+        try {
+          const stored = await readOnchainEvent(client, ev.eventKey as Hex)
+          if (!alive) return
+          if (stored && stored.commitment.toLowerCase() === ev.commitment.toLowerCase()) confirmFromChain(updateProduct, product.id, ev, stored.anchoredAt * 1000)
+        } catch {
+          return
+        }
+      }
+    })()
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, unconfirmedKey, product.id])
 
   const pendingKey = product.events.filter((e) => e.anchor.status === 'PENDING').map((e) => e.eventKey).join(',')
   useEffect(() => {
@@ -78,6 +102,7 @@ export default function Timeline({ product }: { product: Product }) {
         eventType: eventTypeIndex(ev.type),
       })
       setResults((r) => ({ ...r, [ev.eventKey]: res }))
+      if (res.state === 'MATCH') confirmFromChain(updateProduct, product.id, ev, res.onchain ? res.onchain.anchoredAt * 1000 : undefined)
       const kind = res.state === 'MATCH' ? 'verify_match' : res.state === 'MISMATCH' ? 'verify_mismatch' : res.state === 'NOT_ANCHORED' ? 'verify_not_anchored' : 'verify_error'
       log({ kind, productId: product.id, productName: product.core.name, eventType: ev.type })
     } catch (e) {

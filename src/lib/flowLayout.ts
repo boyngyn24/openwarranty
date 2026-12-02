@@ -1,16 +1,16 @@
 import { EDGES, NODES, type FlowEdge, type FlowNode } from './flowDef'
 
-export const NW = 132
-export const NH = 60
-export const COLW = 204
-export const PADX = 44
-export const LANE_H = 116
-export const GAP = 34
-export const TOP = 20
+export const NW = 120
+export const NH = 48
+export const COLW = 194
+export const PADX = 40
+export const LANE_H = 92
+export const GAP = 26
+export const TOP = 14
 export const LANE_COUNT = 7
 
 export const WIDTH = PADX * 2 + 4 * COLW + NW
-export const HEIGHT = TOP + LANE_COUNT * LANE_H + (LANE_COUNT - 1) * GAP + 24
+export const HEIGHT = TOP + LANE_COUNT * LANE_H + (LANE_COUNT - 1) * GAP + 18
 
 export interface Box {
   x: number
@@ -27,7 +27,7 @@ export function laneBand(i: number) {
 
 export function nodeBox(n: FlowNode): Box {
   const x = PADX + n.col * COLW
-  const y = laneBand(n.lane).y + 46
+  const y = laneBand(n.lane).y + 36
   return { x, y, w: NW, h: NH, cx: x + NW / 2, cy: y + NH / 2 }
 }
 

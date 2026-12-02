@@ -8,8 +8,8 @@ export interface StairItem {
   title: string
   sub?: string
   time?: string
-  /** a finished, successful step: its badge is drawn brighter */
-  done?: boolean
+  /** colour of the step: green only for success, red for a failure */
+  tone: 'success' | 'error' | 'info' | 'warn'
 }
 
 /**
@@ -43,17 +43,17 @@ export default function StairsTimeline({ items, label }: { items: StairItem[]; l
 
   if (n === 0) return null
   return (
-    <div className="overflow-x-auto pb-2">
+    <div className="overflow-x-auto overflow-y-hidden pb-2 pt-1">
       <div
         key={n}
         ref={ref}
         role="list"
         aria-label={label}
         className={`stairs ${play ? 'play' : ''}`}
-        style={{ width: (n - 1) * 112 + 118, height: (n - 1) * 40 + 178 }}
+        style={{ width: (n - 1) * 112 + 118, height: (n - 1) * 40 + 190 }}
       >
         {items.map((it, i) => (
-          <div key={it.id} role="listitem" tabIndex={0} className={`it${it.done ? ' done' : ''}`} style={{ '--i': i } as CSSProperties}>
+          <div key={it.id} role="listitem" tabIndex={0} className="it" data-tone={it.tone} style={{ '--i': i } as CSSProperties}>
             <div className="lab">
               <div className="t">{it.title}</div>
               {it.sub && <div className="s">{it.sub}</div>}
