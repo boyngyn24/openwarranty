@@ -4,6 +4,9 @@ A personal warranty manager for electronics. Keep purchase details, receipts, wa
 
 Built with [Arc Studio](https://studio.arc.io)
 
+
+The Overview is public: before signing in it shows live numbers read from the registry on Arc Testnet (events anchored, products, wallets, anchors per day, recent anchors) and lets anyone check a passport link.
+
 ## Features
 
 - Register smartphones, tablets, laptops, cameras, smartwatches, wearables, audio devices, consoles and accessories
@@ -58,6 +61,8 @@ Other scripts: `bun run check` (lint and typecheck), `bun run contracts:build`, 
 | `VITE_CIRCLE_APP_ID` | App ID from Circle Console, Wallets, User Controlled, Configurator. Needed for Google sign-in. |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth Web client ID, also entered in the Circle Console Social Logins settings. Needed for Google sign-in. |
 | `VITE_WALLETCONNECT_PROJECT_ID` | Optional. Free project id from cloud.reown.com. Adds WalletConnect (mobile and hardware wallets by QR code). Without it, browser wallets and Coinbase Wallet still connect. |
+| `GROQ_API_KEY` | Optional, server secret. Turns on the model behind Ask AI using Groq (default model `openai/gpt-oss-20b`, change with `GROQ_MODEL`). |
+| `AI_API_KEY` | Optional, server secret. Same, for any other OpenAI-compatible endpoint. Without it, Ask AI answers from the docs and the user's records on the device. Also `AI_BASE_URL` and `AI_MODEL`. |
 | `VITE_API_BASE` | Optional. Backend base URL. Defaults to `/api` (the Vite proxy). In production use the Supabase Edge Function URL. |
 | `API_PROXY_TARGET` | Optional, local preview only. Send `/api` to the deployed Edge Function instead of the local server. |
 | `BACKUP_HMAC_SECRET` | Server secret (32+ characters) that signs backup sessions. Set as a Supabase function secret. |

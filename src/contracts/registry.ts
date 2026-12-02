@@ -7,6 +7,12 @@ export const ARC_CHAIN_ID = arcTestnet.id
 const raw = import.meta.env.VITE_REGISTRY_ADDRESS as string | undefined
 export const REGISTRY_ADDRESS = (raw && /^0x[0-9a-fA-F]{40}$/.test(raw) ? raw : undefined) as Address | undefined
 
+/**
+ * Block the registry was deployed in (found by binary search on eth_getCode). Public scans start here, never at
+ * block 0: the chain is more than 75 million blocks deep and eth_getLogs rejects ranges above 5,000 blocks.
+ */
+export const REGISTRY_DEPLOY_BLOCK = 73821862
+
 export const REGISTRY_ABI = [
   {
     type: 'function',

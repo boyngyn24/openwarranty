@@ -1,3 +1,4 @@
+import { handleAi } from './ai.ts'
 import { handleBackup } from './backup.ts'
 import { handleCircle } from './circle.ts'
 import { handleMedia } from './media.ts'
@@ -22,7 +23,7 @@ export function createHandler(stores: Stores) {
     let res: Response | null
     try {
       if (req.method === 'GET' && path === '/health') res = json({ ok: true })
-      else res = (await handleShares(stores, ip, req, path)) ?? (await handleCircle(stores, ip, req, path)) ?? (await handleBackup(stores, ip, req, path)) ?? (await handleMedia(stores, ip, req, path))
+      else res = (await handleShares(stores, ip, req, path)) ?? (await handleCircle(stores, ip, req, path)) ?? (await handleBackup(stores, ip, req, path)) ?? (await handleMedia(stores, ip, req, path)) ?? (await handleAi(stores, ip, req, path))
     } catch (e) {
       console.error('request failed', path, (e as Error).message)
       res = json({ error: 'server_error' }, 500)

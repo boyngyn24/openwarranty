@@ -6,6 +6,7 @@ import Shell, { LangToggle, Logo } from '@/components/Shell'
 import { logActivity } from '@/lib/activity'
 import { useBootSession, useSession } from '@/lib/session'
 import { useRecords } from '@/lib/useRecords'
+import PublicOverview from '@/components/PublicOverview'
 import Dashboard from '@/pages/Dashboard'
 import Analysis from '@/pages/Analysis'
 import Docs from '@/pages/Docs'
@@ -23,6 +24,16 @@ import Warranties from '@/pages/Warranties'
 function Private({ children }: { children: ReactNode }) {
   const { isConnected } = useRecords()
   return isConnected ? <>{children}</> : <ConnectGate />
+}
+
+/** The Overview is public: the product intro and what is on chain, until someone signs in. */
+function Home() {
+  const { isConnected } = useRecords()
+  return (
+    <Shell>
+      <ErrorBoundary>{isConnected ? <Dashboard /> : <PublicOverview />}</ErrorBoundary>
+    </Shell>
+  )
 }
 
 function Page({ children }: { children: ReactNode }) {
@@ -71,7 +82,7 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Page><Dashboard /></Page>} />
+      <Route path="/" element={<Home />} />
       <Route path="/products" element={<Page><Products /></Page>} />
       <Route path="/products/new" element={<Page><ProductForm /></Page>} />
       <Route path="/products/:id" element={<Page><ProductDetail /></Page>} />

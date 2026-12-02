@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAccount } from 'wagmi'
-import { ConnectKitButton } from 'connectkit'
+import LoginModal from '@/components/LoginModal'
+import { openLogin } from '@/lib/loginModal'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
   BarChart3,
@@ -27,7 +28,8 @@ import { requireChain } from '@/onchain-facts'
 import { useRecords } from '@/lib/useRecords'
 import { useTheme } from '@/lib/theme'
 import { collectAlerts } from '@/lib/warranty'
-import { initialsOf } from '@/lib/format'
+import AskAI from '@/components/AskAI'
+import WalletAvatar from '@/components/WalletAvatar'
 import CommandPalette from './CommandPalette'
 import { NetworkGuard, UsdcBalance } from './NetworkGuard'
 import ProfileMenu from './ProfileMenu'
@@ -153,7 +155,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 
 function Sidebar({ onSearch }: { onSearch: () => void }) {
   const { t } = useT()
-  const { address, products, kind, name, email } = useRecords()
+  const { address, products, kind, name, email, walletName, walletIcon } = useRecords()
   const chain = requireChain(ARC_CHAIN_ID)
   const count = products.filter((p) => !p.archived).length
   return (
@@ -193,8 +195,7 @@ function Sidebar({ onSearch }: { onSearch: () => void }) {
         {t('networkNote')}
       </p>
       <div className="flex items-center gap-3 border-t border-line px-2 pt-3">
-        {/* unslop-anything-ignore icon-tile */}
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-bold text-ink-soft ring-1 ring-line">{initialsOf(name, address)}</span>
+        <WalletAvatar kind={kind} address={address} name={name} icon={walletIcon} size={36} />
         <div className="min-w-0 leading-tight">
           {name ? (
             <div className="truncate text-sm font-semibold">{name}</div>
@@ -202,7 +203,7 @@ function Sidebar({ onSearch }: { onSearch: () => void }) {
             <div className="truncate font-mono text-xs font-semibold">{address ? `${address.slice(0, 6)}…${address.slice(-4)}` : '—'}</div>
           )}
           <div className="truncate text-[11px] text-ink-mute" title={email}>
-            {kind === 'circle' ? email ?? t('badgeGoogle') : kind === 'evm' ? t('badgeEvm') : t('personalWorkspace')}
+            {kind === 'circle' ? email ?? t('badgeGoogle') : kind === 'evm' ? walletName ?? t('badgeEvm') : t('personalWorkspace')}
           </div>
         </div>
       </div>
@@ -252,13 +253,9 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
           {isConnected ? (
             <ProfileMenu />
           ) : (
-            <ConnectKitButton.Custom>
-              {({ show }) => (
-                <button onClick={show} className="btn-primary min-h-[40px] px-3.5 text-sm">
-                  {t('connectWallet')}
-                </button>
-              )}
-            </ConnectKitButton.Custom>
+            <button type="button" onClick={openLogin} className="btn-primary min-h-[40px] px-3.5 text-sm">
+              {t('connectWallet')}
+            </button>
           )}
         </div>
       </div>
@@ -302,6 +299,8 @@ export default function Shell({ children }: { children: ReactNode }) {
         {children}
       </main>
       {palette && <CommandPalette links={ALL} onClose={() => setPalette(false)} />}
+      <AskAI />
+      <LoginModal />
     </div>
   )
 }

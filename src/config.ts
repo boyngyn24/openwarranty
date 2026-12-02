@@ -3,16 +3,18 @@
  * Built with Arc Studio — https://studio.arc.io
  */
 
-import { http, createConfig } from 'wagmi'
+import { fallback, http, createConfig } from 'wagmi'
 import { arcTestnet } from 'viem/chains'
 import { coinbaseWallet, injected, walletConnect } from 'wagmi/connectors'
 import { requireChain } from '@/onchain-facts'
+import { ARC_RPC_URLS } from '@/lib/arcRpc'
 import { registerChain } from './tracing'
 
 const ARC_RPC = requireChain(arcTestnet.id).rpcUrls[0]
 
 // Pre-register chain RPC URLs so trace events show correct chain names immediately
 registerChain(arcTestnet.id, ARC_RPC)
+
 
 /**
  * Any EVM wallet can connect:
@@ -47,6 +49,6 @@ export const config = createConfig({
       : []),
   ],
   transports: {
-    [arcTestnet.id]: http(ARC_RPC),
+    [arcTestnet.id]: fallback(ARC_RPC_URLS.map((url) => http(url, { timeout: 12_000, retryCount: 1 })), { retryCount: 1 }),
   },
 })

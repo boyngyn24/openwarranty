@@ -4,6 +4,7 @@ import { Download, ExternalLink, Trash2 } from 'lucide-react'
 import { useT } from '@/i18n'
 import { ARC_CHAIN_ID, REGISTRY_ADDRESS } from '@/contracts/registry'
 import BackupCard from '@/components/BackupCard'
+import DiagnosticsCard from '@/components/DiagnosticsCard'
 import { clearActivity } from '@/lib/activity'
 import { deleteImagesFor } from '@/lib/images'
 import { lockBackup } from '@/lib/backupState'
@@ -77,6 +78,8 @@ export default function Settings() {
       </section>
 
       <BackupCard />
+
+      <DiagnosticsCard />
 
       <section className="card space-y-3 border-red-100 p-5">
         <h2 className="font-display text-lg font-semibold">{t('setReset')}</h2>

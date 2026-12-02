@@ -39,7 +39,9 @@ async function secrets() {
     ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS,
     REGISTRY_ADDRESS: process.env.VITE_REGISTRY_ADDRESS,
   }
-  const body = Object.entries(wanted)
+  // optional: the Ask AI model route stays off until a key is set
+  const optional: Record<string, string | undefined> = { AI_API_KEY: process.env.AI_API_KEY, GROQ_API_KEY: process.env.GROQ_API_KEY, GROQ_MODEL: process.env.GROQ_MODEL, AI_BASE_URL: process.env.AI_BASE_URL, AI_MODEL: process.env.AI_MODEL }
+  const body = Object.entries({ ...wanted, ...optional })
     .filter(([, v]) => Boolean(v))
     .map(([name, value]) => ({ name, value }))
   const missing = Object.entries(wanted).filter(([, v]) => !v).map(([k]) => k)

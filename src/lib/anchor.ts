@@ -32,6 +32,9 @@ export function classifyError(e: unknown): AnchorErrorKind {
 /** Events currently being submitted from this tab, so a stale PENDING row can be told apart from a live one. */
 const inFlight = new Set<string>()
 
+/** 25 gwei: above the 20 gwei floor of Arc's mempool, near what the network quotes. */
+const FEE_FLOOR = 25_000_000_000n
+
 type Diagnosis = { kind: 'adopt'; anchoredAt: number } | { kind: AnchorErrorKind; detail: string }
 
 /**
@@ -144,12 +147,18 @@ export function useAnchor(update: UpdateProduct) {
             setStage,
           )) as Hex
         } else {
+          // Arc's mempool rejects a maxFeePerGas under 20 gwei. Some wallets estimate lower, so set it explicitly.
+          const est = await client.estimateFeesPerGas().catch(() => undefined)
+          const maxFeePerGas = est?.maxFeePerGas && est.maxFeePerGas > FEE_FLOOR ? est.maxFeePerGas : FEE_FLOOR
+          const maxPriorityFeePerGas = est?.maxPriorityFeePerGas && est.maxPriorityFeePerGas < maxFeePerGas ? est.maxPriorityFeePerGas : 1_000_000_000n
           hash = await writeContractAsync({
             address: registry,
             abi: REGISTRY_ABI,
             functionName: 'anchorEvent',
             args,
             chainId: ARC_CHAIN_ID,
+            maxFeePerGas,
+            maxPriorityFeePerGas,
           })
         }
         patchAnchor(update, product.id, key, { status: 'PENDING', txHash: hash })

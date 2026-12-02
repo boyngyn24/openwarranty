@@ -13,6 +13,9 @@ export interface Session {
   /** Google name (or the part of the email before @) for a Google wallet. */
   name?: string
   email?: string
+  /** Name and icon the connected EVM wallet announces (for example MetaMask). */
+  walletName?: string
+  walletIcon?: string
   isConnected: boolean
   logout: () => void
 }
@@ -22,14 +25,21 @@ export interface Session {
  * The two have different addresses, so they hold separate workspaces.
  */
 export function useSession(): Session {
-  const { address: evmAddress } = useAccount()
+  const { address: evmAddress, connector } = useAccount()
   const circle = useCircleSession()
   if (circle.step === 'ready' && circle.wallet) {
     const email = circle.profile?.email
     const name = circle.profile?.name || email?.split('@')[0]
     return { kind: 'circle', address: circle.wallet.address as Address, name, email, isConnected: true, logout: circleLogout }
   }
-  return { kind: evmAddress ? 'evm' : null, address: evmAddress, isConnected: Boolean(evmAddress), logout: () => undefined }
+  return {
+    kind: evmAddress ? 'evm' : null,
+    address: evmAddress,
+    walletName: evmAddress ? connector?.name : undefined,
+    walletIcon: evmAddress ? connector?.icon : undefined,
+    isConnected: Boolean(evmAddress),
+    logout: () => undefined,
+  }
 }
 
 /** Mount once near the app root: restores a Google session or finishes the OAuth redirect. */
