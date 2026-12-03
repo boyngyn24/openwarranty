@@ -29,7 +29,7 @@ export default function Settings() {
       if (!active) return
       setAiProviders(config.providers)
       const saved = getPreferredAiProvider()
-      const selected = config.providers.some((p) => p.id === saved) ? saved : config.defaultProvider ?? config.providers[0]?.id ?? ''
+      const selected = saved && config.providers.some((p) => p.id === saved) ? saved : (config.defaultProvider ?? config.providers[0]?.id ?? '')
       setAiProvider(selected)
       if (selected) setPreferredAiProvider(selected)
       setAiConfigLoaded(true)

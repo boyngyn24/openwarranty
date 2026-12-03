@@ -267,7 +267,7 @@ const vi: Dict = {
   setAiProviderModel: 'Model',
   setAiProviderSaved: 'Đã đổi nhà cung cấp Ask AI',
   setAiProviderPrivacy: 'Hạn mức miễn phí và chính sách dữ liệu tùy từng nhà cung cấp. Không dán mật khẩu, private key hoặc seed phrase vào khung chat.',
-  setAiProviderNone: 'Backend chưa cấu hình nhà cung cấp AI. Ask AI vẫn trả lời bằng tài liệu và các câu hỏi hồ sơ được hỗ trợ ngay trên thiết bị. Hãy thêm thông tin xác thực thành server secrets rồi triển khai lại API.'
+  setAiProviderNone: 'Backend chưa cấu hình nhà cung cấp AI. Ask AI vẫn trả lời bằng tài liệu và các câu hỏi hồ sơ được hỗ trợ ngay trên thiết bị. Hãy thêm thông tin xác thực thành server secrets rồi triển khai lại API.',
 
   fl_name: 'Tên',
   fl_category: 'Danh mục',
