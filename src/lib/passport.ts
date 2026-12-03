@@ -119,12 +119,34 @@ export function fromB64Url(str: string): Uint8Array {
   return out
 }
 
-async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
+/** A passport link is user-supplied. Cap what it may inflate to, so a tiny link cannot expand into gigabytes (zip bomb). */
+const MAX_INPUT_CHARS = 400_000
+const MAX_INFLATED_BYTES = 512 * 1024
+
+async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionStream, maxOut = Number.POSITIVE_INFINITY): Promise<Uint8Array> {
   const writer = stream.writable.getWriter()
-  void writer.write(data as BufferSource)
-  void writer.close()
-  const buf = await new Response(stream.readable).arrayBuffer()
-  return new Uint8Array(buf)
+  void writer.write(data as BufferSource).catch(() => undefined)
+  void writer.close().catch(() => undefined)
+  const reader = stream.readable.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.length
+    if (total > maxOut) {
+      await reader.cancel().catch(() => undefined)
+      throw new Error('passport too large')
+    }
+    chunks.push(value)
+  }
+  const out = new Uint8Array(total)
+  let at = 0
+  for (const c of chunks) {
+    out.set(c, at)
+    at += c.length
+  }
+  return out
 }
 
 export async function encodePassport(payload: PassportPayload): Promise<string> {
@@ -133,34 +155,44 @@ export async function encodePassport(payload: PassportPayload): Promise<string> 
 }
 
 const HEX32 = /^0x[0-9a-fA-F]{64}$/
+const FIELD_NAME = /^[A-Za-z][A-Za-z0-9]{0,40}$/
+const MAX_FIELDS = 64
+const MAX_VALUE_CHARS = 2000
 
 function validEvent(e: unknown): e is PassportEvent {
   if (!e || typeof e !== 'object') return false
   const x = e as PassportEvent
   if (!HEX32.test(x.k) || !HEX32.test(x.p) || !HEX32.test(x.c)) return false
-  if (!Number.isInteger(x.n) || !Number.isInteger(x.t) || x.t < 0 || x.t >= EVENT_TYPES.length) return false
+  if (!Number.isInteger(x.n) || x.n < 1 || x.n > 0xffffffff || !Number.isInteger(x.t) || x.t < 0 || x.t >= EVENT_TYPES.length) return false
   if (x.s !== undefined && !/^0x[0-9a-fA-F]{32}$/.test(x.s)) return false
   if (x.x !== undefined && !HEX32.test(x.x)) return false
   if (!x.f || typeof x.f !== 'object') return false
+  if (Object.keys(x.f).length > MAX_FIELDS || (x.h && Object.keys(x.h).length > MAX_FIELDS)) return false
   for (const [k, v] of Object.entries(x.f)) {
-    if (!/^[A-Za-z][A-Za-z0-9]{0,40}$/.test(k)) return false
+    if (!FIELD_NAME.test(k)) return false
     if (typeof v === 'string') {
-      if (x.s === undefined) return false
-    } else if (!Array.isArray(v) || typeof v[0] !== 'string' || !/^0x[0-9a-fA-F]{32}$/.test(String(v[1]))) return false
+      if (x.s === undefined || v.length > MAX_VALUE_CHARS) return false
+    } else if (!Array.isArray(v) || typeof v[0] !== 'string' || v[0].length > MAX_VALUE_CHARS || !/^0x[0-9a-fA-F]{32}$/.test(String(v[1]))) return false
   }
   if (x.h) {
     for (const [k, v] of Object.entries(x.h)) {
-      if (!/^[A-Za-z][A-Za-z0-9]{0,40}$/.test(k) || !HEX32.test(v)) return false
+      if (!FIELD_NAME.test(k) || !HEX32.test(v)) return false
     }
   }
   return true
 }
 
 export async function decodePassport(str: string): Promise<PassportPayload> {
-  const bytes = await pipe(fromB64Url(str.trim()), new DecompressionStream('deflate-raw'))
+  const input = str.trim()
+  if (input.length > MAX_INPUT_CHARS || !/^[A-Za-z0-9_-]+$/.test(input)) throw new Error('invalid passport')
+  const bytes = await pipe(fromB64Url(input), new DecompressionStream('deflate-raw'), MAX_INFLATED_BYTES)
   const p = JSON.parse(new TextDecoder().decode(bytes)) as PassportPayload
   if (p?.v !== 1 || !HEX32.test(p.pk) || !Array.isArray(p.ev) || p.ev.length > 500) throw new Error('invalid passport')
-  if (typeof p.id !== 'string' || p.id.length > 32) throw new Error('invalid passport')
+  if (typeof p.id !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(p.id)) throw new Error('invalid passport')
+  if (!Number.isFinite(p.at)) throw new Error('invalid passport')
+  // A passport that names another chain or another registry is not describing this app's records.
+  if (p.chain !== ARC_CHAIN_ID) throw new Error('invalid passport')
+  if (p.reg && REGISTRY_ADDRESS && p.reg.toLowerCase() !== REGISTRY_ADDRESS.toLowerCase()) throw new Error('invalid passport')
   if (!p.ev.every(validEvent)) throw new Error('invalid passport')
   if (p.cv !== undefined && !(typeof p.cv?.id === 'string' && /^[A-Za-z0-9]{8,32}$/.test(p.cv.id) && typeof p.cv.k === 'string' && /^[A-Za-z0-9_-]{22}$/.test(p.cv.k))) delete p.cv
   return p

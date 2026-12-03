@@ -4,6 +4,7 @@ const v = (name) => `rgb(var(--${name}) / <alpha-value>)`
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   darkMode: 'class',
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       fontFamily: {
@@ -26,8 +27,8 @@ export default {
         'pop-in': { from: { opacity: '0', transform: 'translateY(-4px) scale(0.98)' }, to: { opacity: '1', transform: 'translateY(0) scale(1)' } },
       },
       animation: {
-        'page-in': 'page-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both',
-        'pop-in': 'pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'page-in': 'page-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards',
+        'pop-in': 'pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1) backwards',
       },
     },
   },

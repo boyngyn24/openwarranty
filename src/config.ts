@@ -30,6 +30,10 @@ export const walletConnectEnabled = Boolean(WC_PROJECT_ID)
 
 export const config = createConfig({
   chains: [arcTestnet],
+  // Arc produces a block about every half second. viem's default of 4 s makes every confirmation wait up to 4 s too long.
+  pollingInterval: 1_000,
+  // Reads made in the same instant (verifying many events) travel as ONE multicall request instead of one each.
+  batch: { multicall: { wait: 16 } },
   connectors: [
     injected(),
     coinbaseWallet({ appName: 'OpenWarranty' }),

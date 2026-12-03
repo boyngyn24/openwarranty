@@ -51,9 +51,12 @@ interface CircleError {
 function fail(e: unknown) {
   const err = e as CircleError
   const status = err.response?.status ?? (err.message ? 400 : 502)
-  // Never echo request details; only Circle's own code and message.
+  // Never echo request details. Circle's own code is passed on (the app reacts to some of them); its message is
+  // short and only shown for client errors. Server-side failures get a fixed text so nothing internal leaks.
+  const clientError = status >= 400 && status < 500
+  console.error('circle request failed', status, err.response?.data?.code ?? '', (err.response?.data?.message ?? err.message ?? '').slice(0, 200))
   return json(
-    { error: 'circle', code: err.response?.data?.code, message: err.response?.data?.message ?? err.message ?? 'Circle request failed' },
+    { error: 'circle', code: err.response?.data?.code, message: clientError ? (err.response?.data?.message ?? 'Circle request failed').slice(0, 200) : 'Circle request failed' },
     status >= 400 && status < 600 ? status : 502,
   )
 }
@@ -89,6 +92,8 @@ export async function handleCircle(stores: Stores, ip: string, req: Request, pat
     if (path === '/circle/device-token') {
       const deviceId = str(b.deviceId, 256)
       if (!deviceId) return json({ error: 'bad_input' }, 400)
+      // Each call mints a Circle device token (a billable, rate-limited upstream call): keep it per-address tight.
+      if (await stores.limiter.limited(`circle-device:${ip}`, 3600, 40)) return json({ error: 'rate_limited' }, 429)
       const r = await client.createDeviceTokenForSocialLogin({ deviceId })
       return json({ deviceToken: r.data?.deviceToken, deviceEncryptionKey: r.data?.deviceEncryptionKey })
     }

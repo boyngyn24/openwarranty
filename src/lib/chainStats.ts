@@ -141,6 +141,7 @@ export function loadChainStats(force = false): Promise<ChainStats> {
       const now = Date.now()
       const stats = summarize(logs, now)
       cache = { at: now, stats }
+      persist(stats)
       listeners.forEach((l) => l())
       return stats
     })
@@ -150,8 +151,33 @@ export function loadChainStats(force = false): Promise<ChainStats> {
   return inflight
 }
 
+const STORE_KEY = 'openwarranty:chainstats:v1'
+let stored: ChainStats | null | undefined
+
+/** The last result of an earlier visit: shown at once while the fresh numbers load, never treated as current. */
+function storedStats(): ChainStats | null {
+  if (stored !== undefined) return stored
+  stored = null
+  try {
+    const v = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null') as ChainStats | null
+    if (v && typeof v.total === 'number' && Array.isArray(v.byType) && Array.isArray(v.perDay) && Array.isArray(v.recent)) stored = v
+  } catch {
+    stored = null
+  }
+  return stored
+}
+
+function persist(stats: ChainStats) {
+  stored = stats
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(stats))
+  } catch {
+    // storage full or unavailable: the in-memory copy still serves this visit
+  }
+}
+
 export function cachedChainStats(): ChainStats | null {
-  return cache?.stats ?? null
+  return cache?.stats ?? storedStats()
 }
 
 export interface ChainStatsState {
@@ -163,7 +189,7 @@ export interface ChainStatsState {
 
 export function useChainStats(): ChainStatsState {
   const [stats, setStats] = useState<ChainStats | null>(() => cachedChainStats())
-  const [loading, setLoading] = useState(() => !cache)
+  const [loading, setLoading] = useState(() => !cachedChainStats())
   const [error, setError] = useState(false)
 
   useEffect(() => {

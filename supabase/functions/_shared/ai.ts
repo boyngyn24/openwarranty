@@ -189,6 +189,8 @@ export async function handleAi(stores: Stores, ip: string, req: Request, path: s
   if (req.method !== 'POST' || path !== '/ai/ask') return null
   if (providers.length === 0) return json({ error: 'ai_not_configured' }, 501)
   if (await stores.limiter.limited(`ai:${ip}`, 600, 20)) return json({ error: 'rate_limited' }, 429)
+  // The model is a paid upstream: a daily ceiling per address stops a script from draining it between the 10-minute windows.
+  if (await stores.limiter.limited(`ai-day:${ip}`, 86400, 120)) return json({ error: 'rate_limited' }, 429)
 
   const body = await readJson(req, MAX_BODY)
   const question = clean(body?.question, 600).trim()

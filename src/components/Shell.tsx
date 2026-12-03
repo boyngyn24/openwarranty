@@ -3,7 +3,6 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { useAccount } from 'wagmi'
 import LoginModal from '@/components/LoginModal'
 import { openLogin } from '@/lib/loginModal'
-import { motion, useReducedMotion } from 'framer-motion'
 import {
   BarChart3,
   Bell,
@@ -32,6 +31,7 @@ import AskAI from '@/components/AskAI'
 import WalletAvatar from '@/components/WalletAvatar'
 import CommandPalette from './CommandPalette'
 import { NetworkGuard, UsdcBalance } from './NetworkGuard'
+import LegalLinks from './LegalLinks'
 import ProfileMenu from './ProfileMenu'
 
 interface NavItem {
@@ -128,20 +128,16 @@ function ThemeToggle() {
 
 function SideLink({ item, badge }: { item: NavItem; badge?: number }) {
   const { t } = useT()
-  const reduce = useReducedMotion()
   return (
     <NavLink
       to={item.to}
       end={item.end}
       className={({ isActive }) =>
-        `group relative flex min-h-[40px] items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150 ${isActive ? 'text-ink' : 'text-ink-soft hover:text-ink'}`
+        `group relative flex min-h-[40px] items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150 ${isActive ? 'bg-surface-2 text-ink ring-1 ring-line' : 'text-ink-soft hover:bg-surface-2/60 hover:text-ink'}`
       }
     >
-      {({ isActive }) => (
+      {() => (
         <>
-          {isActive && (
-            <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-lg bg-surface-2 ring-1 ring-line" transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }} />
-          )}
           <item.icon size={17} className="relative transition-transform duration-150 group-hover:scale-110" />
           <span className="relative flex-1">{t(item.key)}</span>
           {badge !== undefined && <span className="relative rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-soft ring-1 ring-line">{badge}</span>}
@@ -297,6 +293,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <NetworkGuard />
       <main key={loc.pathname} className="page-in mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
         {children}
+        <LegalLinks className="mt-12" />
       </main>
       {palette && <CommandPalette links={ALL} onClose={() => setPalette(false)} />}
       <AskAI />

@@ -155,7 +155,7 @@ export default function ShareTab({ product }: { product: Product }) {
             <span className="block text-xs text-ink-mute">{hasCover ? t('shCoverWarn') : t('shCoverNone')}</span>
           </span>
         </label>
-        <button className="btn-primary" onClick={() => void create()} disabled={busy || !base || product.events.length === 0}>
+        <button className="btn-primary" onClick={() => void create()} disabled={busy || !base || product.events.length === 0} aria-busy={busy}>
           {busy ? t('loading') : t('shCreate')}
         </button>
       </section>

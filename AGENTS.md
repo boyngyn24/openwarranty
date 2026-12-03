@@ -55,3 +55,17 @@ bun run check
 
 Share links must be built with `getShareBase()` from `src/lib/share.ts`.
 - Photos: kept in IndexedDB (`src/lib/images.ts`), processed on pick (`src/lib/docs.ts`). With the backup unlocked they are AES-GCM encrypted with the backup key and stored in the private `media` bucket via `/media/*` (`src/lib/media.ts`, `syncPhotos` in `backupState.ts`). Limits: 700 KB per photo, 300 photos and 50 MB per wallet. A shared passport may carry an encrypted cover (`cv` in the payload, `/media/public/*`, 180 days).
+
+## Hardening and speed (Dec 2026)
+
+- `vercel.json`: security headers; CSP is `Content-Security-Policy-Report-Only` until checked on a preview, then rename the key to enforce. `public/theme-init.js` replaces the old inline theme script (CSP forbids inline scripts).
+- Backend (`supabase/functions/_shared/http.ts`, `router.ts`): POST/PUT/DELETE from an Origin outside `ALLOWED_ORIGINS` get 403; client IP is `cf-connecting-ip` (x-forwarded-for only with `TRUST_FORWARDED_FOR=1`); API responses carry nosniff and a no-content CSP; HEAD works.
+- Passport input is untrusted (`src/lib/passport.ts`, `format.ts#safeText`, `host.ts`): inflate cap, field/length limits, chain and registry must match, display text stripped of bidi/zero-width characters, unofficial-host and unverified banners.
+- Speed: every page is lazy (`src/App.tsx`), vendor chunks in `vite.config.ts`, ConnectKit only loads for the WalletConnect QR (`WalletConnectModal.tsx`), the Circle SDK only boots when a session or Google redirect exists (`circleSession.ts#bootCircle`), reads are multicall-batched and receipts poll every 1 s (`config.ts`), localStorage writes are batched (`persist.ts`), chain stats paint from the last visit.
+- Motion: CSS only (framer-motion removed). Animations use fill-mode `backwards` so no transform stays on the element (a leftover transform breaks position:fixed children). Buttons: `.btn`, `.btn-primary`, `.btn-ghost`, `.btn-danger`, `.btn-sm`, `.btn-icon`; set `aria-busy` while a request runs.
+
+## Legal and trust pages
+
+- `/about`, `/privacy`, `/terms` render `src/pages/Legal.tsx` from `src/docs/legal.ts` (vi and en). Keep the privacy text in step with what the code stores: browser storage, encrypted share/backup/media blobs, rate-limit counters, Google sign-in cookies, optional Ask AI.
+- `CONTACT_URL` and `SECURITY_URL` in `src/docs/legal.ts` point to GitHub; swap in a mailbox once one exists. `public/.well-known/security.txt` has an Expires date (renew yearly) and a Canonical URL that must follow the production domain.
+- `LegalLinks` is the footer used by the workspace shell and by public pages.

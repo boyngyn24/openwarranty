@@ -245,6 +245,8 @@ const vi: Dict = {
   ppController: 'Người kiểm soát hồ sơ',
   ppPassportId: 'Mã passport',
   ppCaveat: 'Nhãn bằng chứng mô tả cách thông tin được nhập. Đây không phải bảo đảm của OpenWarranty.',
+  ppUnverifiedWarn: 'Chưa phải mọi sự kiện trên trang này khớp với Arc. Hãy coi nội dung là chưa xác thực: đừng gọi số điện thoại, mở liên kết hay chuyển tiền chỉ vì nó.',
+  ppHostWarn: 'Trang này nằm ở địa chỉ không chính thức. Ứng dụng chính thức ở',
   ppSharedAt: 'Chia sẻ lúc',
 
   setLang: 'Ngôn ngữ',
@@ -265,7 +267,7 @@ const vi: Dict = {
   setAiProviderModel: 'Model',
   setAiProviderSaved: 'Đã đổi nhà cung cấp Ask AI',
   setAiProviderPrivacy: 'Hạn mức miễn phí và chính sách dữ liệu tùy từng nhà cung cấp. Không dán mật khẩu, private key hoặc seed phrase vào khung chat.',
-  setAiProviderNone: 'Backend chưa cấu hình nhà cung cấp AI. Ask AI vẫn trả lời bằng tài liệu và các câu hỏi hồ sơ được hỗ trợ ngay trên thiết bị. Hãy thêm thông tin xác thực thành server secrets rồi triển khai lại API.'
+  setAiProviderNone: 'Backend chưa cấu hình nhà cung cấp AI. Ask AI vẫn trả lời bằng tài liệu và các câu hỏi hồ sơ được hỗ trợ ngay trên thiết bị. Hãy thêm thông tin xác thực thành server secrets rồi triển khai lại API.',
 
   fl_name: 'Tên',
   fl_category: 'Danh mục',
@@ -301,6 +303,13 @@ const vi: Dict = {
   fl_reason: 'Lý do',
   fl_archivedAt: 'Ngày lưu trữ',
   navFlow: 'Sơ đồ quy trình',
+  legalNav: 'Giới thiệu và pháp lý',
+  legalAbout: 'Giới thiệu',
+  legalPrivacy: 'Quyền riêng tư',
+  legalTerms: 'Điều khoản',
+  legalSource: 'Mã nguồn',
+  legalSecurity: 'Báo cáo lỗi bảo mật',
+  legalBack: 'Về OpenWarranty',
   flowTitle: 'OpenWarranty hoạt động thế nào',
   flowIntro: 'Mọi bước của ứng dụng, từ kết nối ví đến chia sẻ passport. Mỗi bước bạn thực hiện đều được ghi vào dòng thời gian hoạt động bên dưới.',
   flowHint: 'Bấm vào một bước để lọc dòng thời gian. Bước sẽ sáng lên khi bạn đã thực hiện.',

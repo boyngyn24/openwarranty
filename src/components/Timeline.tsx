@@ -114,7 +114,8 @@ export default function Timeline({ product }: { product: Product }) {
   }
 
   const verifyAll = async () => {
-    for (const ev of product.events) await verify(ev)
+    // One round trip for the whole product: the reads are batched into a single multicall.
+    await Promise.all(product.events.map((ev) => verify(ev)))
   }
 
   const ordered = useMemo(() => product.events.map((e, i) => ({ e, i })).reverse(), [product.events])
@@ -127,7 +128,7 @@ export default function Timeline({ product }: { product: Product }) {
           <button className="btn-ghost" onClick={() => void verifyAll()} disabled={!anchor.ready}>
             <ShieldCheck size={16} /> {t('verifyAll')}
           </button>
-          <button className="btn-primary" onClick={() => void anchorAll()} disabled={!canAnchor || pendingCount === 0 || busy !== null}>
+          <button className="btn-primary" onClick={() => void anchorAll()} disabled={!canAnchor || pendingCount === 0 || busy !== null} aria-busy={busy === 'all'}>
             {busy === 'all' ? <Loader2 size={16} className="animate-spin" /> : <Link2 size={16} />}
             {busy === 'all' ? t('anchoring') : `${t('anchorAllBtn')} (${pendingCount})`}
           </button>
@@ -163,12 +164,12 @@ export default function Timeline({ product }: { product: Product }) {
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {e.anchor.status !== 'CONFIRMED' && (
-                  <button className="btn-primary min-h-[40px] px-3 text-sm" disabled={!canAnchor || !eligible || busy !== null} onClick={() => void anchorOne(e)}>
+                  <button className="btn-primary min-h-[40px] px-3 text-sm" disabled={!canAnchor || !eligible || busy !== null} aria-busy={busy === e.eventKey} onClick={() => void anchorOne(e)}>
                     {busy === e.eventKey ? <Loader2 size={15} className="animate-spin" /> : <Link2 size={15} />}
                     {busy === e.eventKey ? t('anchoring') : t('anchorBtn')}
                   </button>
                 )}
-                <button className="btn-ghost min-h-[40px] px-3 text-sm" onClick={() => void verify(e)} disabled={!anchor.ready || res === 'loading'}>
+                <button className="btn-ghost min-h-[40px] px-3 text-sm" onClick={() => void verify(e)} disabled={!anchor.ready || res === 'loading'} aria-busy={res === 'loading'}>
                   {res === 'loading' ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}
                   {res === 'loading' ? t('verifying') : t('verifyBtn')}
                 </button>

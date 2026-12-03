@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { EventType } from './types'
+import { persistSoon } from './persist'
 
 export type ActivityKind =
   | 'wallet_connected'
@@ -57,6 +58,7 @@ const listeners = new Set<() => void>()
 const storageKey = (a: string) => `openwarranty:v1:activity:${a.toLowerCase()}`
 
 function read(address: string): ActivityEntry[] {
+  address = address.toLowerCase()
   const hit = cache.get(address)
   if (hit) return hit
   let data = EMPTY
@@ -74,12 +76,9 @@ function read(address: string): ActivityEntry[] {
 }
 
 function write(address: string, data: ActivityEntry[]) {
+  address = address.toLowerCase()
   cache.set(address, data)
-  try {
-    localStorage.setItem(storageKey(address), JSON.stringify(data))
-  } catch {
-    // storage unavailable: keep in memory
-  }
+  persistSoon(storageKey(address), () => JSON.stringify(cache.get(address) ?? data))
   listeners.forEach((l) => l())
 }
 

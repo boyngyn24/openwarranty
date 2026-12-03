@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { useReducedMotion } from 'framer-motion'
+import { usePrefersReducedMotion } from '@/lib/motion'
 
 /** A number that eases from its previous value to the new one. Shows the final value at once for reduced motion. */
 export default function CountUp({ value, duration = 700 }: { value: number; duration?: number }) {
-  const reduce = useReducedMotion()
+  const reduce = usePrefersReducedMotion()
   const [shown, setShown] = useState(0)
   const from = useRef(0)
 

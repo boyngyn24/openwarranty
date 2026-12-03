@@ -2,7 +2,7 @@ import { fetchCover } from '@/lib/media'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { usePublicClient } from 'wagmi'
-import { ExternalLink, EyeOff, Loader2, ShieldCheck } from 'lucide-react'
+import { ExternalLink, EyeOff, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react'
 import type { Hex } from 'viem'
 import { useT } from '@/i18n'
 import type { DictKey } from '@/i18n/en'
@@ -10,7 +10,8 @@ import { EvidenceBadge, VerifyBadge } from '@/components/Badges'
 import Modal from '@/components/Modal'
 import { ARC_CHAIN_ID } from '@/contracts/registry'
 import { buildTxExplorerUrl } from '@/onchain-facts'
-import { displayValue, formatDateTime, shortHex } from '@/lib/format'
+import { displayValue, formatDateTime, safeText, shortHex } from '@/lib/format'
+import { isUnofficialHost, officialOrigin } from '@/lib/host'
 import {
   decodePassport,
   ESSENTIAL_FIELDS,
@@ -79,22 +80,29 @@ function PassportView({ id, raw }: { id?: string; raw: string }) {
   const runChecks = useCallback(
     async (p: PassportPayload) => {
       setRunning(true)
-      for (const e of p.ev) {
+      // Recompute every fingerprint first, show all rows as "checking", then ask the registry for all of them at once.
+      // Reads issued together travel as one multicall request, so a long passport verifies in about one round trip.
+      const prepared = p.ev.map((e) => {
         const recomputed = recomputePassportCommitment(e)
         const payloadOk = recomputed !== null && recomputed.toLowerCase() === e.c.toLowerCase()
-        setChecks((c) => ({ ...c, [e.k]: { payloadOk, recomputed, result: 'loading' } }))
-        const result = recomputed
-          ? await verifyAgainstChain(client, {
-              eventKey: e.k as Hex,
-              commitment: recomputed,
-              productKey: p.pk as Hex,
-              prevEventKey: e.p as Hex,
-              version: e.n,
-              eventType: e.t,
-            })
-          : ({ state: 'MISMATCH' } as VerifyResult)
-        setChecks((c) => ({ ...c, [e.k]: { payloadOk, recomputed, result } }))
-      }
+        return { e, recomputed, payloadOk }
+      })
+      setChecks(Object.fromEntries(prepared.map(({ e, recomputed, payloadOk }) => [e.k, { payloadOk, recomputed, result: 'loading' as const }])))
+      await Promise.all(
+        prepared.map(async ({ e, recomputed, payloadOk }) => {
+          const result = recomputed
+            ? await verifyAgainstChain(client, {
+                eventKey: e.k as Hex,
+                commitment: recomputed,
+                productKey: p.pk as Hex,
+                prevEventKey: e.p as Hex,
+                version: e.n,
+                eventType: e.t,
+              })
+            : ({ state: 'MISMATCH' } as VerifyResult)
+          setChecks((c) => ({ ...c, [e.k]: { payloadOk, recomputed, result } }))
+        }),
+      )
       setRunning(false)
     },
     [client],
@@ -118,7 +126,10 @@ function PassportView({ id, raw }: { id?: string; raw: string }) {
   const summary = useMemo(() => {
     if (!data) return null
     const reg = data.ev.find((e) => e.t === 0)
-    const get = (f: string) => (reg ? revealedValue(reg, f) : undefined)
+    const get = (f: string) => {
+      const v = reg ? revealedValue(reg, f) : undefined
+      return v === undefined ? undefined : safeText(v)
+    }
     return { name: get('name'), brand: get('brand'), model: get('model'), category: get('category') }
   }, [data])
 
@@ -146,6 +157,14 @@ function PassportView({ id, raw }: { id?: string; raw: string }) {
 
   return (
     <div className="space-y-5">
+      {isUnofficialHost() && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+          <ShieldAlert size={16} className="mt-0.5 shrink-0" />
+          <span>
+            {t('ppHostWarn')} <span className="font-mono">{officialOrigin()}</span>
+          </span>
+        </div>
+      )}
       <header className="card p-5">
         {data.cv && <CoverPhoto cv={data.cv} alt={t('ppCoverAlt')} />}
         <div className="flex items-center gap-2 text-xs font-semibold text-ink-mute">
@@ -184,6 +203,13 @@ function PassportView({ id, raw }: { id?: string; raw: string }) {
           <ShieldCheck size={16} /> {t('ppVerifyAll')}
         </button>
       </div>
+
+      {done && !allMatch && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+          <ShieldAlert size={16} className="mt-0.5 shrink-0" />
+          <span>{t('ppUnverifiedWarn')}</span>
+        </div>
+      )}
 
       <ol className="space-y-3">
         {data.ev.map((e) => {

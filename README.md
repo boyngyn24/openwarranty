@@ -17,6 +17,7 @@ The public Overview is available before sign-in. It reads registry statistics fr
 - Use optional encrypted backups with merge or replace restore. Photos can sync as encrypted media when the backup is unlocked.
 - Review warranty alerts, activity history, analytics, CSV exports and the interactive workflow/sequence/lifecycle diagrams.
 - Use the optional Ask AI assistant for OpenWarranty help in Vietnamese or English.
+- Read the public About, Privacy Policy and Terms of Use pages (Vietnamese and English) at `/about`, `/privacy` and `/terms`; every page footer links to them. `/.well-known/security.txt` tells researchers how to report a security problem.
 - Switch between light and dark themes, search quickly with Ctrl/Cmd + K, and export local records as JSON.
 
 **Network scope:** Arc Testnet only (Chain ID 5042002). This version does not support mainnet, ownership transfer, issuer attestations, payments, tokens or NFTs.
@@ -54,7 +55,7 @@ The wallet controlling an on-chain record is the record controller; that does no
 
 ## Tech stack
 
-React 18, Vite, TypeScript, Tailwind CSS, wagmi, viem, ConnectKit, Circle Wallet SDK, Solidity/Foundry, Supabase Edge Functions, Postgres and Supabase Storage.
+React 18, Vite, TypeScript, Tailwind CSS, wagmi, viem, ConnectKit (loaded only for the WalletConnect QR), Circle Wallet SDK, Solidity/Foundry, Supabase Edge Functions, Postgres and Supabase Storage.
 
 ## Development
 
@@ -111,7 +112,8 @@ The script applies SQL migrations, sets configured function secrets and deploys 
 | API_PROXY_TARGET | Local preview, optional | Routes the Vite /api proxy to a deployed Edge Function. |
 | CIRCLE_API_KEY | Server secret | Circle API access for Google sign-in and wallet operations. Never expose it to the browser. |
 | BACKUP_HMAC_SECRET | Server secret | 32-character minimum HMAC secret for backup-session tokens. |
-| ALLOWED_ORIGINS | Server | Comma-separated allowed app origins for backend CORS. |
+| ALLOWED_ORIGINS | Server | Comma-separated allowed app origins (wildcards such as `https://*.example.com` work). Browsers on any other origin cannot read answers and their POST, PUT and DELETE requests are refused. Include your Vercel address and, for the Arc Studio preview, `https://*.preview.studio.arc.io`. |
+| TRUST_FORWARDED_FOR | Server, optional | Set to `1` only when the backend sits behind a proxy you control that appends the client address to `x-forwarded-for`. Otherwise rate limits key on the edge-provided address. |
 | AI_DEFAULT_PROVIDER | Server setting, optional | Initial provider ID: groq, gemini, openrouter, cloudflare or custom. A user choice in Settings overrides it in that browser. |
 | GROQ_API_KEY / GROQ_MODEL | Server secrets, optional | Enables Groq. Default model: openai/gpt-oss-20b. |
 | GEMINI_API_KEY / GEMINI_MODEL | Server secrets, optional | Enables Google Gemini through its OpenAI-compatible API. Default model: gemini-2.5-flash-lite. |
@@ -122,12 +124,16 @@ The script applies SQL migrations, sets configured function secrets and deploys 
 | VITE_SUPABASE_ANON_KEY | Browser, optional | Supabase public anon key. Database and storage access is routed through the Edge Function. |
 | SUPABASE_ACCESS_TOKEN | Local deploy only | Supabase Management API token used by scripts/deploy-supabase.ts. Never commit it. |
 | DATA_DIR | Local server, optional | Directory for local file-backed stores. Defaults to ./data. |
-| VITE_PUBLIC_APP_URL | Browser, optional | Public deployment URL shown as an Open button in Arc Studio preview. |
+| VITE_PUBLIC_APP_URL | Browser, optional | Official address of the deployed app, for example `https://openwarranty.vercel.app`. Passport share links are built from it, a copy of the app served from another address shows a warning on passport pages, and the preview shows an Open button. |
 | VITE_REGISTRY_DEPLOY_TX | Browser, optional | Deployment transaction hash for reference. |
 
 For Ask AI, add one or more provider credentials to .env as server-side values (never use a VITE_ prefix). For Supabase, run `bun run scripts/deploy-supabase.ts secrets` to set or update provider secrets; once configured, users can switch among them in Settings without deploying the function again. Free quotas and data policies vary: OpenRouter free variants have per-minute and daily limits, Cloudflare Workers AI currently includes 10,000 free Neurons per day, and Gemini free-tier requests may be used by Google to improve its products.
 
 Get test USDC for gas from the [Circle faucet](https://faucet.circle.com).
+
+### Security headers (Vercel)
+
+`vercel.json` sends `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS and a `Content-Security-Policy-Report-Only` header. The policy is in report-only mode so a missing allowance cannot break sign-in. After deploying, open the app, sign in with Google and with an EVM wallet, anchor an event, and look at the browser console: if it shows no `Content-Security-Policy-Report-Only` violations, rename that header key to `Content-Security-Policy` to enforce it. Passport pages (`/p/*`, `/passport`) are marked `noindex`. Source maps are not published.
 
 ## Notes
 

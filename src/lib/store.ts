@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { Product, WalletData } from './types'
+import { hasPending, persistSoon } from './persist'
 
 const EMPTY: WalletData = { products: [] }
 const cache = new Map<string, WalletData>()
@@ -8,6 +9,7 @@ const listeners = new Set<() => void>()
 const storageKey = (address: string) => `openwarranty:v1:${address.toLowerCase()}`
 
 function read(address: string): WalletData {
+  address = address.toLowerCase() // one cache entry per wallet, whatever casing the caller has
   const hit = cache.get(address)
   if (hit) return hit
   let data: WalletData = EMPTY
@@ -25,18 +27,17 @@ function read(address: string): WalletData {
 }
 
 function write(address: string, data: WalletData) {
+  address = address.toLowerCase()
   cache.set(address, data)
-  try {
-    localStorage.setItem(storageKey(address), JSON.stringify(data))
-  } catch {
-    // storage full or unavailable: keep in-memory copy
-  }
+  persistSoon(storageKey(address), () => JSON.stringify(cache.get(address) ?? data))
   listeners.forEach((l) => l())
 }
 
 function subscribe(cb: () => void) {
   listeners.add(cb)
-  const onStorage = () => {
+  const onStorage = (e: StorageEvent) => {
+    // Another tab wrote. Keep our own copy while one of our writes is still waiting, so it is not lost.
+    if (e.key && hasPending(e.key)) return
     cache.clear()
     cb()
   }

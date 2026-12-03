@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+# Shared passports are private links: keep them out of search engines.
+Disallow: /p/
+Disallow: /passport
