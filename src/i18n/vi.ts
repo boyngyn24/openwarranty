@@ -595,6 +595,8 @@ const vi: Dict = {
   askColor: 'Đổi màu',
   askExpand: 'Phóng to',
   askShrink: 'Thu nhỏ',
+  askQWallet: 'Tôi đang đăng nhập bằng ví nào?',
+  askQConnect: 'Kết nối ví cho tôi',
   evmTitle: 'Kết nối ví EVM',
   evmBody: 'Ví EVM nào cũng dùng được: MetaMask, Rabby, Coinbase Wallet, Brave, OKX, Phantom, hoặc ví trên điện thoại bằng mã QR. Bạn tự ký mọi giao dịch.',
   evmGas: 'Bạn trả phí mạng bằng USDC testnet. Dùng Get test USDC ở thanh bên.',

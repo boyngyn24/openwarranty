@@ -14,25 +14,15 @@ import { loadAiConfig, askServer, AskError, recordsSummary } from '@/lib/ask/rem
 import type { Product } from '@/lib/types'
 import { useRecords } from '@/lib/useRecords'
 import { warrantyStatus } from '@/lib/warranty'
+import { askSession, useAskSession, type AskMessage } from '@/lib/ask/session'
 
-interface Message {
-  id: number
-  role: 'user' | 'assistant'
-  text: string
-  sources?: Answer['sources']
-  actions?: Answer['actions']
-  /** how the answer was produced */
-  via?: 'model' | 'device'
-  note?: string
-  /** true when this answer was generated with the opt-in record summary */
-  sharedRecords?: boolean
-}
+type Message = AskMessage
 
 /** Suggested questions follow what is actually going on in the user's records. */
 function suggestionsFor(products: Product[], signedIn: boolean, now: number): DictKey[] {
-  if (!signedIn) return ['askQSignIn', 'askQCheck', 'askQChain', 'askQFirst']
+  if (!signedIn) return ['askQConnect', 'askQCheck', 'askQChain', 'askQFirst']
   const live = products.filter((p) => !p.archived)
-  if (live.length === 0) return ['askQFirst', 'askQMine', 'askQShare', 'askQBackup']
+  if (live.length === 0) return ['askQWallet', 'askQMine', 'askQNetwork', 'askQFirst']
   const failed = live.some((p) => p.events.some((e) => e.anchor.status === 'FAILED'))
   const pending = live.some((p) => p.events.some((e) => e.anchor.status !== 'CONFIRMED' && e.anchor.status !== 'FAILED'))
   const due = live.some((p) => ['expiring', 'expired'].includes(warrantyStatus(p, now).kind))
@@ -40,7 +30,7 @@ function suggestionsFor(products: Product[], signedIn: boolean, now: number): Di
   if (failed) list.push('askQFailed')
   if (pending) list.push('askQUnanchored')
   if (due) list.push('askQExpiring')
-  for (const k of ['askQSpend', 'askQNetwork', 'askQRecent', 'askQMine', 'askQNext', 'askQShare'] as DictKey[]) if (list.length < 6) list.push(k)
+  for (const k of ['askQWallet', 'askQSpend', 'askQNetwork', 'askQRecent', 'askQMine', 'askQNext'] as DictKey[]) if (list.length < 6) list.push(k)
   return list.slice(0, 6)
 }
 
@@ -69,20 +59,16 @@ function savedColor(): ColorKey {
 /** Floating assistant. Answers about the user's own records stay on the device; docs questions can use a model. */
 export default function AskAI() {
   const { t, lang } = useT()
-  const { products, isConnected, address } = useRecords()
-  const [open, setOpen] = useState(false)
-  const [big, setBig] = useState(false)
+  const { products, isConnected, address, kind, walletName } = useRecords()
+  const { open, big, messages, input, busy } = useAskSession()
+  const { setOpen, setBig, setInput, setBusy } = askSession
   const [color, setColor] = useState<ColorKey>(savedColor)
   const [palette, setPalette] = useState(false)
-  const [messages, setMessages] = useState<Message[]>([])
-  const [input, setInput] = useState('')
-  const [busy, setBusy] = useState(false)
   const [modelOn, setModelOn] = useState(false)
   const [chain, setChain] = useState<ChainStats | null>(() => cachedChainStats())
   const [shareRecords, setShareRecords] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
-  const nextId = useRef(1)
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -102,7 +88,7 @@ export default function AskAI() {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
   }, [messages, busy])
 
-  const push = (m: Omit<Message, 'id'>) => setMessages((all) => [...all, { ...m, id: nextId.current++ }])
+  const push = askSession.push
 
   const [mountedAt] = useState(() => Date.now())
   const suggestions = suggestionsFor(products, isConnected, mountedAt)
@@ -115,10 +101,11 @@ export default function AskAI() {
     setBusy(true)
     const now = Date.now()
     try {
-      const local = answerLocal(question, lang, products, now, chain, { signedIn: isConnected, mine: myChainStats(address) })
+      const local = answerLocal(question, lang, products, now, chain, { signedIn: isConnected, mine: myChainStats(address), wallet: address ? { address, kind, label: walletName } : undefined })
       // questions about the user's own records are always answered on the device
       if (local.fromRecords || local.fromPlaybook || local.offTopic || !modelOn) {
         push({ role: 'assistant', text: local.text, sources: local.sources, actions: local.actions, via: 'device' })
+        if (local.autoAction === 'login') openLogin()
         return
       }
       try {
@@ -206,11 +193,11 @@ export default function AskAI() {
                 </div>
               )}
             </div>
-            <button type="button" onClick={() => setBig((v) => !v)} className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-surface-2 hover:text-ink" aria-label={big ? t('askShrink') : t('askExpand')} title={big ? t('askShrink') : t('askExpand')} aria-pressed={big}>
+            <button type="button" onClick={() => setBig(!big)} className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-surface-2 hover:text-ink" aria-label={big ? t('askShrink') : t('askExpand')} title={big ? t('askShrink') : t('askExpand')} aria-pressed={big}>
               {big ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
             {messages.length > 0 && (
-              <button type="button" onClick={() => setMessages([])} className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-surface-2 hover:text-ink" aria-label={t('askClear')} title={t('askClear')}>
+              <button type="button" onClick={askSession.clear} className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-surface-2 hover:text-ink" aria-label={t('askClear')} title={t('askClear')}>
                 <RotateCcw size={15} />
               </button>
             )}

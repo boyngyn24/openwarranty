@@ -593,6 +593,8 @@ const en = {
   askColor: 'Change colour',
   askExpand: 'Enlarge',
   askShrink: 'Make smaller',
+  askQWallet: 'Which wallet am I signed in with?',
+  askQConnect: 'Connect my wallet',
   evmTitle: 'Connect an EVM wallet',
   evmBody: 'Any EVM wallet works: MetaMask, Rabby, Coinbase Wallet, Brave, OKX, Phantom, or a mobile wallet by QR code. You sign every transaction yourself.',
   evmGas: 'You pay network fees in test USDC. Use Get test USDC in the sidebar.',

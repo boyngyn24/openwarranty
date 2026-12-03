@@ -21,6 +21,8 @@ export interface Answer {
   offTopic?: boolean
   /** buttons that take the user to the page the answer talks about */
   actions?: Action[]
+  /** something the app does right after showing this answer (the user asked for it) */
+  autoAction?: 'login'
 }
 
 type Lang = 'en' | 'vi'
@@ -171,7 +173,7 @@ export function answerLocal(
   now: number,
   chain: ChainStats | null = null,
   /** Who is asking: a signed-in wallet gets statistics and analysis of its own records. */
-  me: { signedIn: boolean; mine: MyChainStats | null } = { signedIn: products.length > 0, mine: null },
+  me: { signedIn: boolean; mine: MyChainStats | null; wallet?: { address: string; kind: 'evm' | 'circle' | null; label?: string } } = { signedIn: products.length > 0, mine: null },
 ): Answer {
   const qn = normalize(question)
 
@@ -179,8 +181,39 @@ export function answerLocal(
   if (isClearlyExternal(question)) return { text: T[lang].scope, sources: [], offTopic: true }
 
   // Questions about how the app works have fixed, always-correct answers.
+  // Commands, not questions: "connect my wallet", "đăng nhập" open the sign-in window from the chat.
+  const asksHow = has(qn, ['how do i', 'how to', 'how can i', 'lam sao', 'lam the nao', 'cach ', 'huong dan', 'where do i'])
+  const notACommand = has(qn, ['la gi', 'what is', 'khac', 'difference', 'why', 'tai sao', 'vi sao', 'cannot', 'khong the', 'loi', 'error', 'fail', 'that bai'])
+  if (!asksHow && !notACommand && qn.length <= 90 && (/\b(connect|log ?in|sign ?in)\b/.test(qn) || has(qn, ['ket noi vi', 'ket noi giup', 'dang nhap']))) {
+    const vn = lang === 'vi'
+    if (me.signedIn) {
+      const who = me.wallet?.kind === 'circle' ? 'Google' : (me.wallet?.label ?? (vn ? 'ví EVM' : 'an EVM wallet'))
+      return { text: vn ? `Bạn đã đăng nhập bằng ${who} rồi. Muốn đổi ví, mở menu hồ sơ ở góc trên bên phải rồi chọn ngắt kết nối.` : `You are already signed in with ${who}. To switch wallets, open the profile menu at the top right and disconnect.`, sources: [], fromPlaybook: true }
+    }
+    return {
+      text: vn ? 'Đang mở cửa sổ đăng nhập. Chọn Google (không cần USDC) hoặc một ví EVM như MetaMask, Coinbase Wallet, WalletConnect.' : 'Opening the sign-in window. Choose Google (no USDC needed) or an EVM wallet such as MetaMask, Coinbase Wallet or WalletConnect.',
+      sources: [],
+      fromPlaybook: true,
+      autoAction: 'login',
+    }
+  }
+
   const faq = findFaq(question, lang)
   if (faq) return { text: faq.text, sources: [], actions: faq.actions, fromPlaybook: true }
+
+  // "Which wallet am I signed in with?" answers from the session, in a small table.
+  if (me.signedIn && me.wallet && has(qn, ['which wallet', 'my wallet address', 'my address', 'signed in with', 'logged in with', 'which account', 'what account', 'dia chi vi', 'vi nao', 'tai khoan nao', 'dang nhap bang', 'dang dung vi', 'toi dang o vi'])) {
+    const w = me.wallet
+    const vn = lang === 'vi'
+    const method = w.kind === 'circle' ? (vn ? 'Google (ví do Circle quản lý)' : 'Google (wallet managed by Circle)') : `${w.label ?? 'EVM'} (${vn ? 'ví EVM' : 'EVM wallet'})`
+    const live = products.filter((p) => !p.archived)
+    const rows = vn
+      ? [['Đăng nhập bằng', method], ['Địa chỉ ví', w.address], ['Mạng', 'Arc Testnet · 5042002'], ['Thiết bị trong trình duyệt này', String(live.length)], ['Sự kiện ví này đã neo trên Arc', me.mine ? String(me.mine.count) : 'đang đọc registry…']]
+      : [['Signed in with', method], ['Wallet address', w.address], ['Network', 'Arc Testnet · 5042002'], ['Devices in this browser', String(live.length)], ['Events this wallet anchored on Arc', me.mine ? String(me.mine.count) : 'reading the registry…']]
+    const head = vn ? '| Mục | Giá trị |' : '| Item | Value |'
+    const note = vn ? 'Hồ sơ được lưu riêng theo ví: đổi ví thì bạn thấy bộ hồ sơ khác.' : 'Records are kept per wallet: switch wallet and you see a different set.'
+    return { text: `**${vn ? 'Ví bạn đang dùng' : 'The wallet you are using'}**\n\n${head}\n| --- | --- |\n${rows.map((r) => `| ${r[0]} | ${r[1]} |`).join('\n')}\n\n${note}`, sources: [], fromRecords: true }
+  }
 
   // Statistics and analysis of the signed-in wallet's own records: computed on the device, never sent to a model.
   const insight = insightAnswer(question, { lang, signedIn: me.signedIn, products, now, mine: me.mine, chain })
@@ -212,10 +245,10 @@ export function answerLocal(
   // Retrieval is the scope gate. Generic keyword mentions such as "Arc", "wallet" or "product"
   // do not pass unless multiple query terms are supported by actual OpenWarranty Docs passages.
   const retrieval = retrieve(question, lang, 3)
-  if (!retrieval.inScope) return { text: T[lang].scope, sources: [], offTopic: true }
-
-  // A matched playbook answer is deterministic and remains on-device.
+  // A matched playbook answer is deterministic and remains on-device. An explicit "how do I ..." about a known task
+  // is in scope even when the generic keywords alone would not pass retrieval ("How do I sign in?").
   const how = findHowTo(question, lang)
+  if (!retrieval.inScope && !(how && asksHow)) return { text: T[lang].scope, sources: [], offTopic: true }
   if (how) return { text: [how.title, ...how.steps.map((s, i) => `${i + 1}. ${s}`)].join('\n'), sources: [], actions: how.actions, fromPlaybook: true }
 
   const hits = retrieval.chunks
