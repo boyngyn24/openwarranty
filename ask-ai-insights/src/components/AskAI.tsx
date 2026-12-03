@@ -1,0 +1,260 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import FormattedText from '@/components/FormattedText'
+import { openLogin } from '@/lib/loginModal'
+import { ArrowUp, Loader2, RotateCcw, Sparkles, X } from 'lucide-react'
+import { useT } from '@/i18n'
+import type { DictKey } from '@/i18n/en'
+import { findHowTo } from '@/lib/ask/playbook'
+import { answerLocal, type Answer } from '@/lib/ask/local'
+import { cachedChainStats, loadChainStats, myChainStats, type ChainStats } from '@/lib/chainStats'
+import { search } from '@/lib/ask/corpus'
+import { loadAiConfig, askServer, AskError, recordsSummary } from '@/lib/ask/remote'
+import type { Product } from '@/lib/types'
+import { useRecords } from '@/lib/useRecords'
+import { warrantyStatus } from '@/lib/warranty'
+
+interface Message {
+  id: number
+  role: 'user' | 'assistant'
+  text: string
+  sources?: Answer['sources']
+  actions?: Answer['actions']
+  /** how the answer was produced */
+  via?: 'model' | 'device'
+  note?: string
+  /** true when this answer was generated with the opt-in record summary */
+  sharedRecords?: boolean
+}
+
+/** Suggested questions follow what is actually going on in the user's records. */
+function suggestionsFor(products: Product[], signedIn: boolean, now: number): DictKey[] {
+  if (!signedIn) return ['askQSignIn', 'askQCheck', 'askQChain', 'askQFirst']
+  const live = products.filter((p) => !p.archived)
+  if (live.length === 0) return ['askQFirst', 'askQMine', 'askQShare', 'askQBackup']
+  const failed = live.some((p) => p.events.some((e) => e.anchor.status === 'FAILED'))
+  const pending = live.some((p) => p.events.some((e) => e.anchor.status !== 'CONFIRMED' && e.anchor.status !== 'FAILED'))
+  const due = live.some((p) => ['expiring', 'expired'].includes(warrantyStatus(p, now).kind))
+  const list: DictKey[] = ['askQReport', 'askQBest', 'askQCompare']
+  if (failed) list.push('askQFailed')
+  if (pending) list.push('askQUnanchored')
+  if (due) list.push('askQExpiring')
+  for (const k of ['askQSpend', 'askQNetwork', 'askQRecent', 'askQMine', 'askQNext', 'askQShare'] as DictKey[]) if (list.length < 6) list.push(k)
+  return list.slice(0, 6)
+}
+
+/** Floating assistant. Answers about the user's own records stay on the device; docs questions can use a model. */
+export default function AskAI() {
+  const { t, lang } = useT()
+  const { products, isConnected, address } = useRecords()
+  const [open, setOpen] = useState(false)
+  const [messages, setMessages] = useState<Message[]>([])
+  const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [modelOn, setModelOn] = useState(false)
+  const [chain, setChain] = useState<ChainStats | null>(() => cachedChainStats())
+  const [shareRecords, setShareRecords] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const nextId = useRef(1)
+  const list = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    void loadAiConfig().then((config) => setModelOn(config.enabled))
+    void loadChainStats().then(setChain).catch(() => undefined)
+    const id = requestAnimationFrame(() => field.current?.focus())
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      cancelAnimationFrame(id)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  useEffect(() => {
+    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
+  }, [messages, busy])
+
+  const push = (m: Omit<Message, 'id'>) => setMessages((all) => [...all, { ...m, id: nextId.current++ }])
+
+  const [mountedAt] = useState(() => Date.now())
+  const suggestions = suggestionsFor(products, isConnected, mountedAt)
+
+  const ask = async (raw: string) => {
+    const question = raw.trim()
+    if (!question || busy) return
+    setInput('')
+    push({ role: 'user', text: question })
+    setBusy(true)
+    const now = Date.now()
+    try {
+      const local = answerLocal(question, lang, products, now, chain, { signedIn: isConnected, mine: myChainStats(address) })
+      // questions about the user's own records are always answered on the device
+      if (local.fromRecords || local.fromPlaybook || local.offTopic || !modelOn) {
+        push({ role: 'assistant', text: local.text, sources: local.sources, actions: local.actions, via: 'device' })
+        return
+      }
+      try {
+        const chunks = search(question, lang, 3)
+        const context = chunks.map((c) => `${c.title}: ${c.text}`)
+        const how = findHowTo(question, lang)
+        if (how) context.unshift(`Task "${how.title}": ${how.steps.map((s, i) => `${i + 1}. ${s}`).join(' ')}`)
+        if (chain) context.unshift(`Public registry numbers on Arc Testnet (all wallets): ${chain.total} events anchored, ${chain.products} products, ${chain.wallets} wallets.`)
+        // Never forward local record answers: they can contain device names and warranty dates.
+        const history = messages
+          .filter((m) => m.role === 'user' || (m.role === 'assistant' && m.via === 'model' && (!m.sharedRecords || shareRecords)))
+          .slice(-6)
+          .map(({ role, text }) => ({ role, content: text }))
+        const text = await askServer({ question, lang, context, history, records: shareRecords ? recordsSummary(products, now) : undefined })
+        push({ role: 'assistant', text, sources: chunks.map((c) => ({ section: c.section, title: c.title })), via: 'model', sharedRecords: shareRecords })
+      } catch (e) {
+        push({
+          role: 'assistant',
+          text: local.text,
+          sources: local.sources,
+          actions: local.actions,
+          via: 'device',
+          note: t(e instanceof AskError && e.kind === 'rate' ? 'askRateLimited' : 'askFailed'),
+        })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="fixed bottom-20 right-4 z-40 flex min-h-[48px] items-center gap-2 rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 px-5 text-sm font-semibold text-white shadow-lg transition duration-200 hover:-translate-y-0.5 hover:shadow-xl active:scale-95"
+        >
+          <Sparkles size={16} /> {t('askAi')}
+        </button>
+      )}
+
+      {open && (
+        <div
+          ref={box}
+          role="dialog"
+          aria-label={t('askAi')}
+          className="fixed bottom-20 right-4 z-50 flex h-[min(72vh,34rem)] w-[min(94vw,30rem)] animate-pop-in flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+        >
+          <header className="flex items-center gap-2 border-b border-line px-4 py-3">
+            <Sparkles size={16} className="text-fuchsia-500" />
+            <h2 className="flex-1 font-display text-sm font-semibold">{t('askAi')}</h2>
+            {messages.length > 0 && (
+              <button type="button" onClick={() => setMessages([])} className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-surface-2 hover:text-ink" aria-label={t('askClear')} title={t('askClear')}>
+                <RotateCcw size={15} />
+              </button>
+            )}
+            <button type="button" onClick={() => setOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-surface-2 hover:text-ink" aria-label={t('askClose')}>
+              <X size={16} />
+            </button>
+          </header>
+
+          <div ref={list} className="flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
+            {messages.length === 0 && (
+              <div>
+                <p className="text-sm text-ink-soft">{isConnected && products.length > 0 ? t('askHintMine') : t('askHint')}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {suggestions.map((k) => (
+                    <button key={k} type="button" onClick={() => void ask(t(k))} className="rounded-full border border-line px-3 py-1.5 text-left text-xs font-medium text-ink-soft transition hover:border-navy/50 hover:text-ink">
+                      {t(k)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {messages.map((m) => (
+              <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex'}>
+                <div
+                  className={`max-w-[94%] animate-page-in rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                    m.role === 'user' ? 'bg-navy text-white' : 'bg-surface-2 text-ink'
+                  }`}
+                >
+                  {m.role === 'user' ? <p className="whitespace-pre-line">{m.text}</p> : <FormattedText text={m.text} />}
+                  {m.actions && m.actions.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {m.actions.map((a) =>
+                        a.to === 'login' ? (
+                          <button key={a.to} type="button" className="rounded-lg bg-navy px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-navy-hover" onClick={() => { setOpen(false); openLogin() }}>
+                            {a.label}
+                          </button>
+                        ) : (
+                          <Link key={a.to} to={a.to} onClick={() => setOpen(false)} className="rounded-lg bg-navy px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-navy-hover">
+                            {a.label}
+                          </Link>
+                        ),
+                      )}
+                    </div>
+                  )}
+                  {m.note && <p className="mt-2 text-xs text-amber-500">{m.note}</p>}
+                  {m.sources && m.sources.length > 0 && (
+                    <p className="mt-2 text-xs text-ink-soft">
+                      {t('askSource')}:{' '}
+                      {m.sources.map((s, i) => (
+                        <span key={s.section}>
+                          {i > 0 && ', '}
+                          <Link to="/docs" onClick={() => setOpen(false)} className="font-medium text-navy hover:underline">
+                            {s.title}
+                          </Link>
+                        </span>
+                      ))}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+            {busy && (
+              <div className="flex items-center gap-2 text-xs text-ink-soft">
+                <Loader2 size={14} className="animate-spin" /> {t('askThinking')}
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-line px-3 pb-3 pt-2">
+            {modelOn && (
+              <label className="mb-2 flex cursor-pointer items-start gap-2 text-[11px] leading-snug text-ink-soft">
+                <input type="checkbox" checked={shareRecords} onChange={(e) => setShareRecords(e.target.checked)} className="mt-0.5" />
+                <span>
+                  {t('askRecords')} <span className="text-ink-mute">{t('askRecordsHint')}</span>
+                </span>
+              </label>
+            )}
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void ask(input)
+              }}
+            >
+              <textarea
+                ref={field}
+                value={input}
+                rows={1}
+                maxLength={600}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault()
+                    void ask(input)
+                  }
+                }}
+                placeholder={t('askPlaceholder')}
+                aria-label={t('askPlaceholder')}
+                className="input max-h-28 min-h-[44px] flex-1 resize-none py-2.5"
+              />
+              <button type="submit" disabled={busy || !input.trim()} className="btn-primary h-11 w-11 shrink-0 justify-center p-0" aria-label={t('askSend')}>
+                <ArrowUp size={18} />
+              </button>
+            </form>
+            <p className="mt-2 text-[11px] leading-snug text-ink-mute">{modelOn ? t('askModeAi') : t('askModeLocal')}</p>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
