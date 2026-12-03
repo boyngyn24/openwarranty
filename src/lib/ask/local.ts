@@ -173,7 +173,7 @@ export function answerLocal(
   now: number,
   chain: ChainStats | null = null,
   /** Who is asking: a signed-in wallet gets statistics and analysis of its own records. */
-  me: { signedIn: boolean; mine: MyChainStats | null; wallet?: { address: string; kind: 'evm' | 'circle' | null; label?: string } } = { signedIn: products.length > 0, mine: null },
+  me: { signedIn: boolean; mine: MyChainStats | null; wallet?: { address: string; kind: 'evm' | 'circle' | null; label?: string; balance?: string | null } } = { signedIn: products.length > 0, mine: null },
 ): Answer {
   const qn = normalize(question)
 
@@ -202,17 +202,20 @@ export function answerLocal(
   if (faq) return { text: faq.text, sources: [], actions: faq.actions, fromPlaybook: true }
 
   // "Which wallet am I signed in with?" answers from the session, in a small table.
-  if (me.signedIn && me.wallet && has(qn, ['which wallet', 'my wallet address', 'my address', 'signed in with', 'logged in with', 'which account', 'what account', 'dia chi vi', 'vi nao', 'tai khoan nao', 'dang nhap bang', 'dang dung vi', 'toi dang o vi'])) {
+  const asksBalance = has(qn, ['balance', 'so du', 'bao nhieu usdc', 'how much usdc', 'my usdc', 'usdc cua toi', 'usdc do i have', 'usdc toi'])
+  if (me.signedIn && me.wallet && !asksHow && (asksBalance || has(qn, ['which wallet', 'my wallet address', 'my address', 'signed in with', 'logged in with', 'which account', 'what account', 'dia chi vi', 'vi nao', 'tai khoan nao', 'dang nhap bang', 'dang dung vi', 'toi dang o vi']))) {
     const w = me.wallet
     const vn = lang === 'vi'
     const method = w.kind === 'circle' ? (vn ? 'Google (ví do Circle quản lý)' : 'Google (wallet managed by Circle)') : `${w.label ?? 'EVM'} (${vn ? 'ví EVM' : 'EVM wallet'})`
     const live = products.filter((p) => !p.archived)
+    const bal = w.balance ? `${w.balance} USDC` : null
+    const lead = asksBalance ? (bal ? (vn ? `Ví của bạn đang có **${bal}** trên Arc Testnet.\n\n` : `Your wallet holds **${bal}** on Arc Testnet.\n\n`) : (vn ? 'Chưa đọc được số dư lúc này, thử lại sau.\n\n' : 'The balance could not be read right now. Try again in a moment.\n\n')) : ''
     const rows = vn
-      ? [['Đăng nhập bằng', method], ['Địa chỉ ví', w.address], ['Mạng', 'Arc Testnet · 5042002'], ['Thiết bị trong trình duyệt này', String(live.length)], ['Sự kiện ví này đã neo trên Arc', me.mine ? String(me.mine.count) : 'đang đọc registry…']]
-      : [['Signed in with', method], ['Wallet address', w.address], ['Network', 'Arc Testnet · 5042002'], ['Devices in this browser', String(live.length)], ['Events this wallet anchored on Arc', me.mine ? String(me.mine.count) : 'reading the registry…']]
+      ? [['Đăng nhập bằng', method], ['Địa chỉ ví', w.address], ['Số dư USDC', bal ?? 'không đọc được lúc này'], ['Mạng', 'Arc Testnet · 5042002'], ['Thiết bị trong trình duyệt này', String(live.length)], ['Sự kiện ví này đã neo trên Arc', me.mine ? String(me.mine.count) : 'đang đọc registry…']]
+      : [['Signed in with', method], ['Wallet address', w.address], ['USDC balance', bal ?? 'could not be read right now'], ['Network', 'Arc Testnet · 5042002'], ['Devices in this browser', String(live.length)], ['Events this wallet anchored on Arc', me.mine ? String(me.mine.count) : 'reading the registry…']]
     const head = vn ? '| Mục | Giá trị |' : '| Item | Value |'
     const note = vn ? 'Hồ sơ được lưu riêng theo ví: đổi ví thì bạn thấy bộ hồ sơ khác.' : 'Records are kept per wallet: switch wallet and you see a different set.'
-    return { text: `**${vn ? 'Ví bạn đang dùng' : 'The wallet you are using'}**\n\n${head}\n| --- | --- |\n${rows.map((r) => `| ${r[0]} | ${r[1]} |`).join('\n')}\n\n${note}`, sources: [], fromRecords: true }
+    return { text: `${lead}**${vn ? 'Ví bạn đang dùng' : 'The wallet you are using'}**\n\n${head}\n| --- | --- |\n${rows.map((r) => `| ${r[0]} | ${r[1]} |`).join('\n')}\n\n${note}`, sources: [], fromRecords: true }
   }
 
   // Statistics and analysis of the signed-in wallet's own records: computed on the device, never sent to a model.
@@ -263,3 +266,10 @@ export function answerLocal(
 }
 
 export type { Chunk }
+
+/** "Add a device...", "anchor everything": a request to do something, not a question about how. */
+export function isCommand(question: string): boolean {
+  const qn = normalize(question)
+  if (has(qn, ['how do i', 'how to', 'how can i', 'lam sao', 'lam the nao', 'cach ', 'huong dan', 'where do i', 'what is', 'la gi', 'why ', 'tai sao', 'vi sao'])) return false
+  return /^(please |hay |xin |giup |giup toi |ban )?(add|create|register|record|log|anchor|verify|export|download|back ?up|archive|set|turn|change|switch|open|go to|share|correct|update|edit|remind|them|tao|dang ky|ghi|neo|xac minh|xuat|tai|sao luu|luu tru|dat|bat|tat|doi|chuyen|mo|chia se|sua|cap nhat|nhac)\b/.test(qn)
+}

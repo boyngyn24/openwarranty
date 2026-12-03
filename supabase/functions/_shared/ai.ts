@@ -30,7 +30,7 @@ const SYSTEM = [
   'The record controller is the wallet managing a digital record; it is not proof of legal ownership of the device.',
 ].join(' ')
 
-function configuredProviders(): Provider[] {
+export function configuredProviders(): Provider[] {
   const out: Provider[] = []
   const groq = env('GROQ_API_KEY')
   const gemini = env('GEMINI_API_KEY')
@@ -77,7 +77,7 @@ function configuredProviders(): Provider[] {
   return out
 }
 
-function providerConfig(providers: Provider[]) {
+export function providerConfig(providers: Provider[]) {
   const requested = env('AI_DEFAULT_PROVIDER')
   const hasRequested = providers.some((p) => p.id === requested)
   // Preserve the previous AI_API_KEY-first behavior for existing deployments.
@@ -90,7 +90,7 @@ function providerConfig(providers: Provider[]) {
   }
 }
 
-function plain(text: string): string {
+export function plain(text: string): string {
   return text
     .replace(/\*\*\*?([^*]+)\*\*\*?/g, '$1')
     .replace(/__([^_]+)__/g, '$1')

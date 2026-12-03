@@ -140,3 +140,7 @@ Get test USDC for gas from the [Circle faucet](https://faucet.circle.com).
 - Product records live locally until you enable encrypted backup. Encrypted backup and photo sync are optional.
 - Non-image attachment contents are not uploaded; the app stores their metadata and SHA-256 fingerprint.
 - The first wallet to anchor a product controls its on-chain event sequence. This is record control, not proof of physical-device ownership.
+
+## Agent mode (Ask AI)
+
+When an AI provider is configured and you are signed in, the chat can switch to **Agent mode**. The model reads your records and can act through a fixed set of tools: wallet and USDC balance, statistics, devices, verify on Arc, add a device, add a repair, correct or archive, reminders, passport links, export, backup, anchor events and open pages. Anything that changes records or sends a transaction waits for your confirmation first, and anchoring still asks your wallet to approve. Records are sent to the AI provider only while Agent mode is on. Provider limits apply (a free Groq key allows about 8,000 tokens per minute, so long sessions may be rate limited).

@@ -1,3 +1,4 @@
+import { handleAgent } from './agent.ts'
 import { handleAi } from './ai.ts'
 import { handleBackup } from './backup.ts'
 import { handleCircle } from './circle.ts'
@@ -29,7 +30,7 @@ export function createHandler(stores: Stores) {
       const ip = clientIp(req)
       try {
         if (req.method === 'GET' && path === '/health') res = json({ ok: true })
-        else res = (await handleShares(stores, ip, req, path)) ?? (await handleCircle(stores, ip, req, path)) ?? (await handleBackup(stores, ip, req, path)) ?? (await handleMedia(stores, ip, req, path)) ?? (await handleAi(stores, ip, req, path))
+        else res = (await handleShares(stores, ip, req, path)) ?? (await handleCircle(stores, ip, req, path)) ?? (await handleBackup(stores, ip, req, path)) ?? (await handleMedia(stores, ip, req, path)) ?? (await handleAgent(stores, ip, req, path)) ?? (await handleAi(stores, ip, req, path))
       } catch (e) {
         // Log the cause on the server only; the caller gets a fixed message.
         console.error('request failed', path, (e as Error).message)

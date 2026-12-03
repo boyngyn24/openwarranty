@@ -267,6 +267,7 @@ export function lockBackup() {
 }
 
 export const backupAddress = (): string | undefined => state.address
+export const getBackupState = (): BackupState => state
 
 export function useBackupState(): BackupState {
   return useSyncExternalStore(

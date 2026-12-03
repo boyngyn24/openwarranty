@@ -82,3 +82,7 @@ Share links must be built with `getShareBase()` from `src/lib/share.ts`.
 - On-chain numbers for one wallet come from `myChainStats` in `chainStats.ts` (public logs held in memory only). The records summary sent to a model (opt-in) now starts with a totals line and still carries no prices, serials or sellers.
 - Answers are markdown: `FormattedText` renders pipe tables (header, separator, rows; numeric cells right-aligned, scrolls sideways in the chat). Insights build tables with `table()` in `insights.ts`; a model that answers with a markdown table renders the same way.
 - Comparisons and rankings: `compare` (named devices side by side, better value marked with a check) and `ranking` use `deviceScore` (warranty 40, repairs 20, share anchored 25, receipt/warranty card/price 15). The score describes coverage and record quality from the user's own data, never product quality. `network` compares this wallet with the whole registry from public numbers only.
+
+## Ask AI agent mode
+
+`supabase/functions/_shared/agentSpec.ts` is the single list of tools (shared by the server and the browser). `agent.ts` is the model route (`POST /ai/agent`, one turn with tool calling; write tools are sent only when the chat is about doing something). The browser runs the tools in `src/lib/ask/agent/` (`read.ts`, `write.ts`, loop in `index.ts`); risk `write` and `tx` tools pause for a confirmation card. Chat state, including a waiting confirmation, lives in `src/lib/ask/session.ts` so it survives page changes.

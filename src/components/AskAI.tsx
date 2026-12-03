@@ -1,22 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import FormattedText from '@/components/FormattedText'
 import { openLogin } from '@/lib/loginModal'
+import { useAnchor } from '@/lib/anchor'
+import { readWallet } from '@/lib/store'
+import { setTheme } from '@/lib/theme'
+import { readUsdc } from '@/lib/walletBalance'
+import { AgentError, dropPending, resolvePending, runAgent, toolLabel, type AgentOutcome, type ToolCtx } from '@/lib/ask/agent'
 import { ArrowUp, Check, Loader2, Maximize2, Minimize2, Palette, RotateCcw, Sparkles, X } from 'lucide-react'
 import { useT } from '@/i18n'
 import type { DictKey } from '@/i18n/en'
 import { factsFor } from '@/lib/ask/faq'
 import { findHowTo } from '@/lib/ask/playbook'
-import { answerLocal, type Answer } from '@/lib/ask/local'
+import { answerLocal, isCommand } from '@/lib/ask/local'
 import { cachedChainStats, loadChainStats, myChainStats, type ChainStats } from '@/lib/chainStats'
-import { search } from '@/lib/ask/corpus'
+import { normalize, search } from '@/lib/ask/corpus'
 import { loadAiConfig, askServer, AskError, recordsSummary } from '@/lib/ask/remote'
 import type { Product } from '@/lib/types'
 import { useRecords } from '@/lib/useRecords'
 import { warrantyStatus } from '@/lib/warranty'
-import { askSession, useAskSession, type AskMessage } from '@/lib/ask/session'
+import { askSession, useAskSession } from '@/lib/ask/session'
 
-type Message = AskMessage
+/** With Agent mode on, the chat can do things, so the suggestions are things to ask it to do. */
+const AGENT_SUGGESTIONS: DictKey[] = ['askQBalance', 'askQAnchorAll', 'askQVerifyAll', 'askQAddDevice', 'askQReport', 'askQExpiring']
 
 /** Suggested questions follow what is actually going on in the user's records. */
 function suggestionsFor(products: Product[], signedIn: boolean, now: number): DictKey[] {
@@ -58,9 +64,11 @@ function savedColor(): ColorKey {
 
 /** Floating assistant. Answers about the user's own records stay on the device; docs questions can use a model. */
 export default function AskAI() {
-  const { t, lang } = useT()
-  const { products, isConnected, address, kind, walletName } = useRecords()
-  const { open, big, messages, input, busy } = useAskSession()
+  const { t, lang, setLang } = useT()
+  const { products, isConnected, address, kind, walletName, upsertProduct, updateProduct, log } = useRecords()
+  const { open, big, messages, input, busy, agent, status, agentOn } = useAskSession()
+  const navigate = useNavigate()
+  const anchor = useAnchor(updateProduct)
   const { setOpen, setBig, setInput, setBusy } = askSession
   const [color, setColor] = useState<ColorKey>(savedColor)
   const [palette, setPalette] = useState(false)
@@ -82,7 +90,7 @@ export default function AskAI() {
       cancelAnimationFrame(id)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, setOpen])
 
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
@@ -91,7 +99,47 @@ export default function AskAI() {
   const push = askSession.push
 
   const [mountedAt] = useState(() => Date.now())
-  const suggestions = suggestionsFor(products, isConnected, mountedAt)
+  const suggestions = agentOn && isConnected && modelOn ? AGENT_SUGGESTIONS : suggestionsFor(products, isConnected, mountedAt)
+
+  /** What the agent's tools may touch, built from the live app at the moment a tool runs. */
+  const toolCtx = (): ToolCtx => ({
+    lang,
+    address,
+    kind,
+    walletName,
+    now: () => Date.now(),
+    getProducts: () => (address ? readWallet(address).products : []),
+    upsertProduct,
+    updateProduct,
+    anchorAll: (p) => anchor.anchorAll(p),
+    navigate: (path) => void navigate(path),
+    setLang,
+    setTheme,
+    log,
+  })
+  const hooks = { status: askSession.setStatus, tool: askSession.addTool }
+
+  const finish = (out: AgentOutcome) => {
+    askSession.setAgent(out.state)
+    if (out.answer) push({ role: 'assistant', text: out.answer, via: 'model', tools: askSession.takeTools() })
+  }
+  const fail = (e: unknown) => {
+    askSession.takeTools()
+    askSession.setAgent({ messages: agent.messages })
+    push({ role: 'assistant', text: t(e instanceof AgentError && e.kind === 'rate' ? 'askRateLimited' : 'askAgentFail'), via: 'device' })
+  }
+  const answerPending = async (approved: boolean) => {
+    if (!agent.pending || busy) return
+    setBusy(true)
+    try {
+      finish(await resolvePending(agent, approved, toolCtx(), hooks))
+    } catch (e) {
+      fail(e)
+    } finally {
+      setBusy(false)
+      askSession.setStatus('')
+    }
+  }
 
   const ask = async (raw: string) => {
     const question = raw.trim()
@@ -101,7 +149,25 @@ export default function AskAI() {
     setBusy(true)
     const now = Date.now()
     try {
-      const local = answerLocal(question, lang, products, now, chain, { signedIn: isConnected, mine: myChainStats(address), wallet: address ? { address, kind, label: walletName } : undefined })
+      const wantsBalance = /usdc|balance|so du/.test(normalize(question))
+      const balance = wantsBalance && address ? (await readUsdc(address))?.text : undefined
+      const local = answerLocal(question, lang, products, now, chain, { signedIn: isConnected, mine: myChainStats(address), wallet: address ? { address, kind, label: walletName, balance } : undefined })
+      const command = isConnected && isCommand(question)
+      if (command && modelOn && !agentOn) {
+        push({ role: 'assistant', text: t('askAgentOff'), actions: [{ label: t('askAgentEnable'), to: 'agent' }], via: 'device' })
+        return
+      }
+      if (agentOn && modelOn && isConnected && !local.autoAction && (command || !(local.fromRecords || local.fromPlaybook || local.offTopic))) {
+        askSession.setAgent(dropPending(agent))
+        try {
+          finish(await runAgent(dropPending(agent), question, toolCtx(), hooks))
+        } catch (e) {
+          fail(e)
+        } finally {
+          askSession.setStatus('')
+        }
+        return
+      }
       // questions about the user's own records are always answered on the device
       if (local.fromRecords || local.fromPlaybook || local.offTopic || !modelOn) {
         push({ role: 'assistant', text: local.text, sources: local.sources, actions: local.actions, via: 'device' })
@@ -228,10 +294,23 @@ export default function AskAI() {
                   style={m.role === 'user' ? ACCENT : undefined}
                 >
                   {m.role === 'user' ? <p className="whitespace-pre-line">{m.text}</p> : <FormattedText text={m.text} />}
+                  {m.tools && m.tools.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {m.tools.map((x, i) => (
+                        <span key={i} className="rounded-md border border-line px-1.5 py-0.5 text-[11px] text-ink-soft">
+                          {x.ok ? '✓' : '✕'} {toolLabel(x.name, lang)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {m.actions && m.actions.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {m.actions.map((a) =>
-                        a.to === 'login' ? (
+                        a.to === 'agent' ? (
+                          <button key={a.to} type="button" className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110" style={ACCENT} onClick={() => askSession.setAgentOn(true)}>
+                            {a.label}
+                          </button>
+                        ) : a.to === 'login' ? (
                           <button key={a.to} type="button" className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110" style={ACCENT} onClick={() => { setOpen(false); openLogin() }}>
                             {a.label}
                           </button>
@@ -260,15 +339,44 @@ export default function AskAI() {
                 </div>
               </div>
             ))}
+            {agent.pending && !busy && (
+              <div className="animate-page-in rounded-2xl border border-line bg-surface p-3 text-sm" role="group" aria-label={agent.pending.title}>
+                <p className="text-[11px] font-semibold text-amber-500">{agent.pending.risk === 'tx' ? t('askPendingTx') : t('askPendingWrite')}</p>
+                <p className="mt-1 font-semibold">{agent.pending.title}</p>
+                {agent.pending.lines.length > 0 && (
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-ink-soft">
+                    {agent.pending.lines.map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-3 flex gap-2">
+                  <button type="button" className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110" style={ACCENT} onClick={() => void answerPending(true)}>
+                    {t('askConfirm')}
+                  </button>
+                  <button type="button" className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink-soft transition hover:bg-surface-2" onClick={() => void answerPending(false)}>
+                    {t('askCancel')}
+                  </button>
+                </div>
+              </div>
+            )}
             {busy && (
               <div className="flex items-center gap-2 text-xs text-ink-soft">
-                <Loader2 size={14} className="animate-spin" /> {t('askThinking')}
+                <Loader2 size={14} className="animate-spin" /> {status || t('askThinking')}
               </div>
             )}
           </div>
 
           <div className="border-t border-line px-3 pb-3 pt-2">
-            {modelOn && (
+            {modelOn && isConnected && (
+              <label className="mb-2 flex cursor-pointer items-start gap-2 text-[11px] leading-snug text-ink-soft">
+                <input type="checkbox" role="switch" checked={agentOn} onChange={(e) => askSession.setAgentOn(e.target.checked)} className="mt-0.5" />
+                <span>
+                  <strong className="font-semibold text-ink">{t('askAgent')}</strong> {t('askAgentHint')}
+                </span>
+              </label>
+            )}
+            {modelOn && !agentOn && (
               <label className="mb-2 flex cursor-pointer items-start gap-2 text-[11px] leading-snug text-ink-soft">
                 <input type="checkbox" checked={shareRecords} onChange={(e) => setShareRecords(e.target.checked)} className="mt-0.5" />
                 <span>
