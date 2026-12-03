@@ -2,15 +2,55 @@ import { apiUrl } from '@/lib/api'
 import type { Product } from '@/lib/types'
 import { warrantyStatus } from '@/lib/warranty'
 
-let enabled: Promise<boolean> | null = null
+export interface AiProviderOption {
+  id: string
+  label: string
+  model: string
+}
 
-/** Whether the server has an AI model configured. Cached for the session. */
-export function aiEnabled(): Promise<boolean> {
-  enabled ??= fetch(apiUrl('/ai/config'))
-    .then((r) => (r.ok ? (r.json() as Promise<{ enabled?: boolean }>) : { enabled: false }))
-    .then((j) => Boolean(j.enabled))
-    .catch(() => false)
-  return enabled
+export interface AiConfig {
+  enabled: boolean
+  defaultProvider: string | null
+  providers: AiProviderOption[]
+}
+
+const PROVIDER_PREF = 'openwarranty:ask-ai-provider:v1'
+let configPromise: Promise<AiConfig> | null = null
+
+/** Public provider metadata only; API credentials and endpoints never leave the server. */
+export function loadAiConfig(): Promise<AiConfig> {
+  configPromise ??= fetch(apiUrl('/ai/config'))
+    .then(async (r) => {
+      if (!r.ok) throw new Error('ai_config_unavailable')
+      const data = (await r.json()) as Partial<AiConfig>
+      const providers = Array.isArray(data.providers) ? data.providers.filter((p) =>
+        p && typeof p.id === 'string' && typeof p.label === 'string' && typeof p.model === 'string',
+      ) : []
+      return {
+        enabled: providers.length > 0,
+        defaultProvider: typeof data.defaultProvider === 'string' ? data.defaultProvider : null,
+        providers,
+      }
+    })
+    .catch(() => ({ enabled: false, defaultProvider: null, providers: [] }))
+  return configPromise
+}
+
+/** Provider choice is a local preference; it is not an API key or an account setting. */
+export function getPreferredAiProvider(): string | null {
+  try {
+    return localStorage.getItem(PROVIDER_PREF)
+  } catch {
+    return null
+  }
+}
+
+export function setPreferredAiProvider(provider: string): void {
+  try {
+    localStorage.setItem(PROVIDER_PREF, provider)
+  } catch {
+    // Private browsing or storage restrictions should not block Ask AI.
+  }
 }
 
 export class AskError extends Error {
@@ -19,10 +59,26 @@ export class AskError extends Error {
   }
 }
 
-export async function askServer(input: { question: string; lang: 'en' | 'vi'; context: string[]; records?: string }): Promise<string> {
+export async function askServer(input: {
+  question: string
+  lang: 'en' | 'vi'
+  context: string[]
+  history?: { role: 'user' | 'assistant'; content: string }[]
+  records?: string
+}): Promise<string> {
+  const config = await loadAiConfig()
+  if (!config.enabled) throw new AskError('unavailable')
+  const preferred = getPreferredAiProvider()
+  const provider = config.providers.some((p) => p.id === preferred) ? preferred : config.defaultProvider
+  if (!provider) throw new AskError('unavailable')
+
   let res: Response
   try {
-    res = await fetch(apiUrl('/ai/ask'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) })
+    res = await fetch(apiUrl('/ai/ask'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...input, provider }),
+    })
   } catch {
     throw new AskError('unavailable')
   }

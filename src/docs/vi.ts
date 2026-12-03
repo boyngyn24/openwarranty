@@ -44,7 +44,7 @@ export const docsVi: DocSection[] = [
           ['Arc Testnet', 'Mạng blockchain, phí gas trả bằng USDC thử nghiệm'],
         ],
       },
-      { type: 'p', text: 'Không có máy chủ nào lưu hồ sơ của bạn ở dạng đọc được. Máy chủ chỉ giữ hai loại bản mã hóa: passport của liên kết rút gọn, và bản sao lưu hồ sơ nếu bạn bật (xem mục Bảo mật).' },
+      { type: 'p', text: 'Không có máy chủ nào lưu hồ sơ của bạn ở dạng đọc được. Khi dùng các tính năng tương ứng, backend chỉ giữ dữ liệu mã hóa: passport của liên kết rút gọn, bản sao lưu tùy chọn và ảnh đã đồng bộ. Khóa giải mã không được gửi lên máy chủ.' },
       { type: 'h3', text: 'Vòng đời của một hồ sơ' },
       {
         type: 'ol',
@@ -121,10 +121,10 @@ export const docsVi: DocSection[] = [
       {
         type: 'ul',
         items: [
-          'Liên kết chia sẻ là liên kết rút gọn dạng /p/mã#khóa. Passport được mã hóa ngay trong trình duyệt của bạn (AES-GCM) rồi chỉ bản mã được gửi lên máy chủ. Khóa giải mã nằm sau dấu # nên không bao giờ tới máy chủ, máy chủ không đọc được nội dung.',
+          'Với liên kết rút gọn dạng /p/mã#khóa, passport được mã hóa trong trình duyệt bằng AES-GCM. Máy chủ chỉ nhận bản mã; khóa giải mã nằm sau dấu # nên không được gửi trong HTTP request.',
           'Passport chứa các trường bạn chọn hiện, kèm muối của các trường đó để người xem kiểm tra được. Trường bị ẩn chỉ xuất hiện dưới dạng dấu vân tay, không thể đọc ngược.',
           'Người xem thấy ngay các trường cần thiết trên trang. Các trường phụ và thông tin xác minh nằm trong cửa sổ Chi tiết, chỉ hiện khi bấm vào.',
-          'Nếu dịch vụ liên kết rút gọn không dùng được, ứng dụng tạo liên kết đầy đủ chứa toàn bộ dữ liệu sau dấu #. Liên kết này vẫn dùng được nhưng dài.',
+          'Nếu dịch vụ liên kết rút gọn không dùng được, ứng dụng tạo liên kết đầy đủ: payload passport được nén và encode Base64URL sau dấu #, không được mã hóa. Ai có toàn bộ liên kết đều có thể mở các trường bạn đã chọn hiện, vì vậy hãy chia sẻ cẩn thận.',
           'Ai có liên kết là xem được các trường đã hiện, nên chỉ gửi cho người bạn tin tưởng. Mặc định các trường nhạy cảm (đuôi serial, nơi bán, giá, tên tài liệu, chi phí sửa, điều khoản, lý do) được ẩn sẵn.',
           'Mất phần sau dấu # thì không mở được liên kết rút gọn. Hãy sao chép nguyên cả liên kết. Liên kết rút gọn hết hạn sau 180 ngày.',
         ],
@@ -250,6 +250,55 @@ export const docsVi: DocSection[] = [
           'Đặt lại dữ liệu demo: xóa mọi hồ sơ và nhật ký hoạt động lưu trong trình duyệt cho ví này. Dữ liệu đã neo trên Arc không xóa được.',
         ],
       },
+    ],
+  },
+  {
+    id: 'ask-ai',
+    title: 'Hỏi AI',
+    blocks: [
+      {
+        type: 'p',
+        text: 'Mở nút Hỏi AI ở góc dưới màn hình. Trợ lý chỉ hỗ trợ các câu hỏi về OpenWarranty, chẳng hạn cách thêm thiết bị, neo sự kiện, xác minh passport hoặc sao lưu dữ liệu.',
+      },
+      { type: 'h3', text: 'Chọn nhà cung cấp' },
+      {
+        type: 'ul',
+        items: [
+          'Mở Cài đặt > Nhà cung cấp Ask AI để chọn Groq, Google Gemini, OpenRouter, Cloudflare Workers AI hoặc provider OpenAI-compatible tùy chỉnh đã được cấu hình. Danh sách chỉ hiện những provider mà backend đã có credentials; lựa chọn được lưu trong trình duyệt này.',
+          'API key, endpoint và tên model do máy chủ quản lý. Người dùng không cần và không thể nhập API key vào giao diện Settings. Chủ dự án thêm credentials thành server secrets một lần; sau đó có thể chuyển provider từ Settings mà không cần triển khai lại function.',
+          'Hạn mức free phụ thuộc từng dịch vụ và model. OpenRouter free có giới hạn theo phút/ngày; Cloudflare Workers AI có 10.000 Neurons miễn phí mỗi ngày; Gemini có free tier giới hạn theo model và khu vực. Hãy kiểm tra bảng giá hiện hành trước khi dùng lâu dài.',
+          'Lưu ý quyền riêng tư: nội dung gửi tới Gemini ở free tier có thể được Google dùng để cải thiện sản phẩm. Chính sách lưu trữ và sử dụng dữ liệu khác nhau giữa các provider.',
+        ],
+      },
+      { type: 'h3', text: 'RAG và giới hạn phạm vi' },
+      {
+        type: 'ul',
+        items: [
+          'Trước khi gọi mô hình, Ask AI tìm các đoạn liên quan trong Docs tiếng Việt/Anh của OpenWarranty bằng tìm kiếm từ khóa có trọng số (TF-IDF-style) và chỉ lấy tối đa ba đoạn phù hợp làm ngữ cảnh.',
+          'Câu hỏi phải có đủ từ khóa liên quan đến chức năng hoặc hướng dẫn thực tế của DApp. Chỉ nhắc riêng các từ chung như Arc, wallet hay product không đủ để được xem là câu hỏi hợp lệ.',
+          'Nếu không tìm thấy bằng chứng phù hợp, Ask AI từ chối ngay trên trình duyệt và không gửi câu hỏi tới nhà cung cấp AI. Backend cũng kiểm tra lại mức độ trùng khớp giữa câu hỏi và Docs context trước khi proxy request. Ví dụ bị chặn: thời tiết, giá Bitcoin/token, tin chính trị, farm airdrop, viết code chung hoặc các câu hỏi đời sống không liên quan.',
+          'Đây là RAG dựa trên từ khóa, chưa dùng embedding/vector database. Nếu câu hỏi đúng phạm vi nhưng bị chặn, hãy diễn đạt lại bằng tên tính năng hoặc thao tác cụ thể, ví dụ "cách khôi phục backup mã hóa" hoặc "vì sao sự kiện chưa neo".',
+        ],
+      },
+      { type: 'h3', text: 'Hai chế độ trả lời' },
+      {
+        type: 'ul',
+        items: [
+          'Không cấu hình mô hình AI: câu hỏi được xử lý trong trình duyệt bằng hướng dẫn có sẵn, tài liệu song ngữ và các phép tính trên hồ sơ cục bộ. Không có câu hỏi hay tóm tắt hồ sơ nào được gửi tới nhà cung cấp AI.',
+          'Có cấu hình mô hình AI trên backend: các câu hỏi cần giải thích tài liệu có thể gửi câu hỏi, các đoạn Docs liên quan và tối đa sáu tin nhắn gần nhất tới nhà cung cấp AI để hỗ trợ câu hỏi tiếp nối. Câu trả lời có liên kết tới mục Docs được dùng làm nguồn.',
+          'Các câu hỏi về số thiết bị, bảo hành, sửa chữa hoặc trạng thái neo mà ứng dụng nhận diện được sẽ được ưu tiên trả lời từ dữ liệu trong trình duyệt, không cần gửi hồ sơ lên mô hình.',
+        ],
+      },
+      { type: 'h3', text: 'Chia sẻ dữ liệu hồ sơ với mô hình' },
+      {
+        type: 'ul',
+        items: [
+          'Tùy chọn Kèm tóm tắt hồ sơ mặc định tắt. Chỉ khi bạn bật, ứng dụng mới gửi một bản tóm tắt gồm tên thiết bị, loại thiết bị, trạng thái/ngày kết thúc bảo hành và số sự kiện, sự kiện đã neo, số lần sửa chữa.',
+          'Tóm tắt không gồm serial, giá mua, nơi bán, nội dung tệp đính kèm, khóa ví hoặc mật khẩu sao lưu trong bản tóm tắt. Không nhập các bí mật này vào câu hỏi, vì nội dung bạn gõ sẽ được gửi tới nhà cung cấp AI khi dùng chế độ mô hình.',
+          'OpenWarranty không lưu nội dung câu hỏi và câu trả lời ở backend. Tuy nhiên, yêu cầu được xử lý bởi nhà cung cấp AI bạn cấu hình và tuân theo chính sách dữ liệu của nhà cung cấp đó. Không nhập seed phrase, private key, mật khẩu hoặc dữ liệu nhạy cảm.',
+        ],
+      },
+      { type: 'note', text: 'Ask AI không có quyền tự thao tác ví, gửi giao dịch hoặc tự đọc toàn bộ hồ sơ trên thiết bị. Nó chỉ sử dụng câu hỏi, ngữ cảnh Docs và phần tóm tắt bạn chủ động chia sẻ.' },
     ],
   },
   {
