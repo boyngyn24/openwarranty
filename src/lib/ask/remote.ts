@@ -91,8 +91,13 @@ export async function askServer(input: {
 
 /** A short, plain summary of the user's records. Sent only when the user switches it on. No serials, prices or sellers. */
 export function recordsSummary(products: Product[], now: number): string {
-  return products
-    .filter((p) => !p.archived)
+  const live = products.filter((p) => !p.archived)
+  const events = live.flatMap((p) => p.events)
+  const count = (pick: (s: string) => boolean) => events.filter((e) => pick(e.anchor.status)).length
+  const categories = new Map<string, number>()
+  for (const p of live) categories.set(p.core.category, (categories.get(p.core.category) ?? 0) + 1)
+  const totals = `Totals: ${live.length} devices (${[...categories].map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}); ${events.length} events: ${count((s) => s === 'CONFIRMED')} anchored, ${count((s) => s === 'FAILED')} failed, ${count((s) => s !== 'CONFIRMED' && s !== 'FAILED')} waiting; ${live.reduce((a, p) => a + p.repairs.length, 0)} repairs.`
+  const rows = live
     .slice(0, 20)
     .map((p) => {
       const s = warrantyStatus(p, now)
@@ -100,5 +105,5 @@ export function recordsSummary(products: Product[], now: number): string {
       const anchored = p.events.filter((e) => e.anchor.status === 'CONFIRMED').length
       return `${p.core.name} (${p.core.category}): warranty ${warranty}; ${p.events.length} events, ${anchored} anchored; ${p.repairs.length} repairs`
     })
-    .join('\n')
+  return [totals, ...rows].join('\n')
 }

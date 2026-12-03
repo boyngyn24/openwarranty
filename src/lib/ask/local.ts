@@ -2,8 +2,10 @@ import type { Product } from '@/lib/types'
 import { warrantyStatus } from '@/lib/warranty'
 import en from '@/i18n/en'
 import vi from '@/i18n/vi'
-import type { ChainStats } from '@/lib/chainStats'
+import type { ChainStats, MyChainStats } from '@/lib/chainStats'
 import { isClearlyExternal, normalize, retrieve, type Chunk } from './corpus'
+import { findFaq } from './faq'
+import { insightAnswer } from './insights'
 import { nextSteps } from './nextSteps'
 import { findHowTo, type Action } from './playbook'
 
@@ -145,7 +147,7 @@ function chainAnswer(question: string, lang: Lang, products: Product[], chain: C
   const wHow = has(q, ['bao nhieu', 'how many', 'tong', 'total', 'so luong', 'count', 'cac vi', 'wallets'])
   if (onArc && wHow && !has(q, ['cua toi', 'my '])) return { text: chain ? t.chain(chain) : t.chainNone, sources: [], fromRecords: true }
 
-  const wFail = has(q, ['that bai', 'failed', 'fail', 'khong neo duoc', 'loi neo', 'neo loi', 'sao neo', 'why']) && has(q, ['neo', 'anchor'])
+  const wFail = has(q, ['that bai', 'failed', 'fail', 'khong neo duoc', 'loi neo', 'neo loi', 'bi loi', 'error']) && has(q, ['neo', 'anchor'])
   if (!wFail) return null
   const rows = products
     .filter((p) => !p.archived)
@@ -162,23 +164,46 @@ function chainAnswer(question: string, lang: Lang, products: Product[], chain: C
  * Answer in priority order: the user's own records, the app's explicit next-step shortcut,
  * then RAG over the bilingual Docs corpus. No model is called unless retrieval finds relevant DApp evidence.
  */
-export function answerLocal(question: string, lang: Lang, products: Product[], now: number, chain: ChainStats | null = null): Answer {
+export function answerLocal(
+  question: string,
+  lang: Lang,
+  products: Product[],
+  now: number,
+  chain: ChainStats | null = null,
+  /** Who is asking: a signed-in wallet gets statistics and analysis of its own records. */
+  me: { signedIn: boolean; mine: MyChainStats | null } = { signedIn: products.length > 0, mine: null },
+): Answer {
   const qn = normalize(question)
 
   // Reject clear external topics before local record shortcuts, so an unrelated mixed prompt cannot bypass RAG.
   if (isClearlyExternal(question)) return { text: T[lang].scope, sources: [], offTopic: true }
 
+  // Questions about how the app works have fixed, always-correct answers.
+  const faq = findFaq(question, lang)
+  if (faq) return { text: faq.text, sources: [], actions: faq.actions, fromPlaybook: true }
+
+  // Statistics and analysis of the signed-in wallet's own records: computed on the device, never sent to a model.
+  const insight = insightAnswer(question, { lang, signedIn: me.signedIn, products, now, mine: me.mine, chain })
+  if (insight) return { text: insight.text, sources: [], fromRecords: true, actions: insight.actions }
+
+  // "How do I add a repair?" is a how-to, not a request for the number of repairs.
+  const howCue =
+    has(qn, ['how do i', 'how to', 'how can i', 'how should i', 'where do i', 'lam sao', 'lam the nao', 'cach ', 'huong dan', 'o dau de']) && !has(qn, ['how many', 'bao nhieu'])
+
   // Structured questions about the user's own records stay local and never go to a model.
-  const mine = recordsAnswer(question, lang, products, now)
+  const mine = howCue ? null : recordsAnswer(question, lang, products, now)
   if (mine) return mine
 
   // Registry totals and failed-anchor diagnostics are fixed DApp data, so they do not need an LLM or Docs retrieval.
-  const publicAnswer = chainAnswer(question, lang, products, chain)
+  const publicAnswer = howCue ? null : chainAnswer(question, lang, products, chain)
   if (publicAnswer) return publicAnswer
 
-  // This exact prompt is a built-in OpenWarranty suggestion, not a general-purpose next-step request.
+  // "What should I do next?" in any of its natural phrasings. A question about the next warranty to end is not this.
   const wantsNext =
-    has(qn, ['what should i do next in openwarranty', 'trong openwarranty toi nen lam gi tiep theo'])
+    has(qn, [
+      'what should i do next', 'what do i do next', 'what to do next', 'what next', 'next step', 'get started', 'where do i start',
+      'nen lam gi', 'lam gi tiep', 'buoc tiep theo', 'viec can lam', 'bat dau tu dau', 'goi y viec',
+    ]) && !has(qn, ['bao hanh', 'warrant', 'expir', 'het han'])
   if (wantsNext) {
     const n = nextSteps(products, lang, now)
     return { text: n.text, sources: [], fromRecords: true, actions: n.actions }

@@ -16,7 +16,7 @@ The public Overview is available before sign-in. It reads registry statistics fr
 - Create read-only passport links and choose which fields a viewer can see. Viewers do not need a wallet.
 - Use optional encrypted backups with merge or replace restore. Photos can sync as encrypted media when the backup is unlocked.
 - Review warranty alerts, activity history, analytics, CSV exports and the interactive workflow/sequence/lifecycle diagrams.
-- Use the optional Ask AI assistant for OpenWarranty help in Vietnamese or English.
+- Use the optional Ask AI assistant for OpenWarranty help in Vietnamese or English. Once signed in it also analyses your own wallet on the device: statistics, spending, repairs, anchoring rate, recent activity, documents, what your wallet anchored on Arc, any device by name, side-by-side comparisons of devices, a ranking of which devices are best covered and documented, and how the wallet compares with the whole registry. Answers appear as tables.
 - Read the public About, Privacy Policy and Terms of Use pages (Vietnamese and English) at `/about`, `/privacy` and `/terms`; every page footer links to them. `/.well-known/security.txt` tells researchers how to report a security problem.
 - Switch between light and dark themes, search quickly with Ctrl/Cmd + K, and export local records as JSON.
 

@@ -124,8 +124,8 @@ export const PLAYBOOK: Entry[] = [
     words: ['sua thong tin', 'chinh sua', 'correct', 'nhap sai', 'edit', 'thay doi thong tin'],
     title: { en: 'Correct a record', vi: 'Sửa một thông tin' },
     steps: {
-      en: ['Open the product, Overview tab, Correct a record.', 'Pick the field, enter the new value and the reason.', 'This adds a new event. The old one is never overwritten, which is what keeps the history trustworthy.'],
-      vi: ['Mở sản phẩm, tab Tổng quan, mục Sửa thông tin.', 'Chọn trường, nhập giá trị mới và lý do.', 'Việc này thêm một sự kiện mới. Sự kiện cũ không bao giờ bị ghi đè, nhờ vậy lịch sử mới đáng tin.'],
+      en: ['Open the product, Overview tab, Correct a detail.', 'Pick the field, enter the new value and the reason.', 'This adds a new event. The old one is never overwritten, which is what keeps the history trustworthy.'],
+      vi: ['Mở sản phẩm, tab Tổng quan, mục Chỉnh sửa thông tin.', 'Chọn trường, nhập giá trị mới và lý do.', 'Việc này thêm một sự kiện mới. Sự kiện cũ không bao giờ bị ghi đè, nhờ vậy lịch sử mới đáng tin.'],
     },
     action: { to: '/products', label: { en: 'Open my products', vi: 'Mở sản phẩm của tôi' } },
   },
@@ -137,6 +137,25 @@ export const PLAYBOOK: Entry[] = [
       en: ['An EVM wallet pays the fee in test USDC on Arc Testnet. Get some from the Circle faucet at faucet.circle.com.', 'A Google wallet does not need USDC: the fee is sponsored.'],
       vi: ['Ví EVM trả phí bằng USDC testnet trên Arc Testnet. Lấy tại faucet của Circle: faucet.circle.com.', 'Ví Google không cần USDC: phí được tài trợ.'],
     },
+  },
+  {
+    id: 'language',
+    words: ['doi ngon ngu', 'ngon ngu', 'change language', 'switch language', 'language', 'tieng anh', 'tieng viet', 'english', 'vietnamese'],
+    title: { en: 'Change the language', vi: 'Đổi ngôn ngữ' },
+    steps: {
+      en: ['Use the VI | EN switch in the top bar.', 'Everything changes at once, including this assistant and the docs. The choice is remembered in this browser.'],
+      vi: ['Dùng nút VI | EN ở thanh trên cùng.', 'Mọi thứ đổi cùng lúc, kể cả trợ lý này và tài liệu. Lựa chọn được nhớ trong trình duyệt này.'],
+    },
+  },
+  {
+    id: 'archive',
+    words: ['xoa san pham', 'xoa mot san pham', 'xoa 1 san pham', 'xoa thiet bi', 'xoa mot thiet bi', 'bo san pham', 'go san pham', 'xoa ho so', 'delete a product', 'delete a device', 'remove a product', 'remove a device', 'delete product', 'delete device', 'remove product', 'remove device', 'archive', 'luu tru', 'an san pham'],
+    title: { en: 'Remove a product', vi: 'Bỏ một sản phẩm' },
+    steps: {
+      en: ['There is no delete button: a record that was anchored is kept so its history stays checkable.', 'Open the product, Overview tab, and press Archive. It adds an archive event and hides the product from your lists.', 'To wipe every record on this device, use Reset demo data in Settings.'],
+      vi: ['Không có nút xóa: hồ sơ đã neo được giữ lại để lịch sử vẫn kiểm tra được.', 'Mở sản phẩm, tab Tổng quan, bấm Lưu trữ. Việc này thêm một sự kiện lưu trữ và ẩn sản phẩm khỏi danh sách.', 'Muốn xóa mọi hồ sơ trên thiết bị này, dùng Đặt lại dữ liệu demo trong Cài đặt.'],
+    },
+    action: { to: '/products', label: { en: 'Open my products', vi: 'Mở sản phẩm của tôi' } },
   },
   {
     id: 'export',

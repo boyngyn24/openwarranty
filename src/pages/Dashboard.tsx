@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Activity, ArrowRight, FlaskConical, Plus } from 'lucide-react'
 import { useT } from '@/i18n'
 import ChainStatsPanel from '@/components/ChainStatsPanel'
+import WalletStatsPanel from '@/components/WalletStatsPanel'
 import type { DictKey } from '@/i18n/en'
 import { useDescribe } from '@/components/ActivityTimeline'
 import { WarrantyBadge } from '@/components/Badges'
@@ -187,6 +188,8 @@ export default function Dashboard() {
               </ul>
             </section>
           </div>
+
+          <WalletStatsPanel />
 
           <ChainStatsPanel />
         </>
