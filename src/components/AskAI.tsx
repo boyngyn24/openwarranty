@@ -12,7 +12,7 @@ import { useT } from '@/i18n'
 import type { DictKey } from '@/i18n/en'
 import { factsFor } from '@/lib/ask/faq'
 import { findHowTo } from '@/lib/ask/playbook'
-import { answerLocal, isCommand } from '@/lib/ask/local'
+import { answerLocal, classifyIntent } from '@/lib/ask/local'
 import { cachedChainStats, loadChainStats, myChainStats, type ChainStats } from '@/lib/chainStats'
 import { normalize, search } from '@/lib/ask/corpus'
 import { loadAiConfig, askServer, AskError, recordsSummary } from '@/lib/ask/remote'
@@ -146,18 +146,27 @@ export default function AskAI() {
     if (!question || busy) return
     setInput('')
     push({ role: 'user', text: question })
+    // a typed "ok" or "cancel" answers the confirmation card, so the user can stay on the keyboard
+    if (agent.pending) {
+      const word = normalize(question).replace(/[^a-z0-9 ]/g, '').trim()
+      if (/^(ok|oke|okay|yes|y|yep|confirm|go|do it|dong y|xac nhan|duoc|co|lam di|chac chan)$/.test(word)) return void answerPending(true)
+      if (/^(no|n|nope|cancel|stop|huy|khong|thoi|dung)$/.test(word)) return void answerPending(false)
+    }
     setBusy(true)
     const now = Date.now()
     try {
       const wantsBalance = /usdc|balance|so du/.test(normalize(question))
       const balance = wantsBalance && address ? (await readUsdc(address))?.text : undefined
       const local = answerLocal(question, lang, products, now, chain, { signedIn: isConnected, mine: myChainStats(address), wallet: address ? { address, kind, label: walletName, balance } : undefined })
-      const command = isConnected && isCommand(question)
+      const command = isConnected && classifyIntent(question) === 'request'
+      // an answer to the agent's own question ("what is the name and purchase date?") continues the agent's task
+      const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant')
+      const inAgentThread = agentOn && lastAssistant?.via === 'model' && lastAssistant.tools !== undefined
       if (command && modelOn && !agentOn) {
         push({ role: 'assistant', text: t('askAgentOff'), actions: [{ label: t('askAgentEnable'), to: 'agent' }], via: 'device' })
         return
       }
-      if (agentOn && modelOn && isConnected && !local.autoAction && (command || !(local.fromRecords || local.fromPlaybook || local.offTopic))) {
+      if (agentOn && modelOn && isConnected && !local.autoAction && (command || inAgentThread || !(local.fromRecords || local.fromPlaybook || local.offTopic))) {
         askSession.setAgent(dropPending(agent))
         try {
           finish(await runAgent(dropPending(agent), question, toolCtx(), hooks))

@@ -45,15 +45,20 @@ async function secrets() {
     AI_API_KEY: process.env.AI_API_KEY,
     AI_BASE_URL: process.env.AI_BASE_URL,
     AI_MODEL: process.env.AI_MODEL,
+    AI_MODELS: process.env.AI_MODELS,
     GROQ_API_KEY: process.env.GROQ_API_KEY,
     GROQ_MODEL: process.env.GROQ_MODEL,
+    GROQ_MODELS: process.env.GROQ_MODELS,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     GEMINI_MODEL: process.env.GEMINI_MODEL,
+    GEMINI_MODELS: process.env.GEMINI_MODELS,
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
     OPENROUTER_MODEL: process.env.OPENROUTER_MODEL,
+    OPENROUTER_MODELS: process.env.OPENROUTER_MODELS,
     CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN,
     CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
     CLOUDFLARE_MODEL: process.env.CLOUDFLARE_MODEL,
+    CLOUDFLARE_MODELS: process.env.CLOUDFLARE_MODELS,
   }
   const body = Object.entries({ ...wanted, ...optional })
     .filter(([, v]) => Boolean(v))

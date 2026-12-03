@@ -4,18 +4,10 @@
  */
 import { env } from './env.ts'
 import { json, readJson } from './http.ts'
+import { candidatesFor, chat, type Provider } from './llm.ts'
 import type { Stores } from './stores.ts'
 
 const MAX_BODY = 16 * 1024
-
-type ProviderId = 'groq' | 'gemini' | 'openrouter' | 'cloudflare' | 'custom'
-interface Provider {
-  id: ProviderId
-  label: string
-  key: string
-  base: string
-  model: string
-}
 
 const SYSTEM = [
   'You are the assistant inside OpenWarranty, a personal warranty manager whose records can be anchored as fingerprints on Arc Testnet.',
@@ -30,6 +22,15 @@ const SYSTEM = [
   'The record controller is the wallet managing a digital record; it is not proof of legal ownership of the device.',
 ].join(' ')
 
+const list = (value: string | undefined, fallback: string[]): string[] => {
+  const given = (value ?? '').split(',').map((m) => m.trim()).filter(Boolean)
+  return [...new Set([...given, ...fallback])]
+}
+
+/**
+ * Every provider whose key is set, each with the models to try in order. All defaults below are on free tiers:
+ * Groq quotas are per model, so the Groq models back each other up before the next provider is used.
+ */
 export function configuredProviders(): Provider[] {
   const out: Provider[] = []
   const groq = env('GROQ_API_KEY')
@@ -39,41 +40,11 @@ export function configuredProviders(): Provider[] {
   const cloudflareAccount = env('CLOUDFLARE_ACCOUNT_ID')
   const custom = env('AI_API_KEY')
 
-  if (groq) out.push({
-    id: 'groq',
-    label: 'Groq',
-    key: groq,
-    base: 'https://api.groq.com/openai/v1',
-    model: env('GROQ_MODEL') ?? 'openai/gpt-oss-20b',
-  })
-  if (gemini) out.push({
-    id: 'gemini',
-    label: 'Google Gemini',
-    key: gemini,
-    base: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    model: env('GEMINI_MODEL') ?? 'gemini-2.5-flash-lite',
-  })
-  if (openrouter) out.push({
-    id: 'openrouter',
-    label: 'OpenRouter',
-    key: openrouter,
-    base: 'https://openrouter.ai/api/v1',
-    model: env('OPENROUTER_MODEL') ?? 'openrouter/free',
-  })
-  if (cloudflare && cloudflareAccount) out.push({
-    id: 'cloudflare',
-    label: 'Cloudflare Workers AI',
-    key: cloudflare,
-    base: `https://api.cloudflare.com/client/v4/accounts/${cloudflareAccount}/ai/v1`,
-    model: env('CLOUDFLARE_MODEL') ?? '@cf/zai-org/glm-4.7-flash',
-  })
-  if (custom) out.push({
-    id: 'custom',
-    label: 'Custom OpenAI-compatible',
-    key: custom,
-    base: (env('AI_BASE_URL') ?? 'https://api.openai.com/v1').replace(/\/$/, ''),
-    model: env('AI_MODEL') ?? 'gpt-4o-mini',
-  })
+  if (groq) out.push({ id: 'groq', label: 'Groq', key: groq, base: 'https://api.groq.com/openai/v1', models: list(env('GROQ_MODELS') ?? env('GROQ_MODEL'), ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b']) })
+  if (gemini) out.push({ id: 'gemini', label: 'Google Gemini', key: gemini, base: 'https://generativelanguage.googleapis.com/v1beta/openai', models: list(env('GEMINI_MODELS') ?? env('GEMINI_MODEL'), ['gemini-2.5-flash-lite', 'gemini-2.5-flash']) })
+  if (openrouter) out.push({ id: 'openrouter', label: 'OpenRouter', key: openrouter, base: 'https://openrouter.ai/api/v1', models: list(env('OPENROUTER_MODELS') ?? env('OPENROUTER_MODEL'), ['openrouter/free']) })
+  if (cloudflare && cloudflareAccount) out.push({ id: 'cloudflare', label: 'Cloudflare Workers AI', key: cloudflare, base: `https://api.cloudflare.com/client/v4/accounts/${cloudflareAccount}/ai/v1`, models: list(env('CLOUDFLARE_MODELS') ?? env('CLOUDFLARE_MODEL'), ['@cf/zai-org/glm-4.7-flash']) })
+  if (custom) out.push({ id: 'custom', label: 'Custom OpenAI-compatible', key: custom, base: (env('AI_BASE_URL') ?? 'https://api.openai.com/v1').replace(/\/$/, ''), models: list(env('AI_MODELS') ?? env('AI_MODEL'), ['gpt-4o-mini']) })
   return out
 }
 
@@ -86,7 +57,7 @@ export function providerConfig(providers: Provider[]) {
   return {
     enabled: providers.length > 0,
     defaultProvider: defaultProvider ?? null,
-    providers: providers.map(({ id, label, model }) => ({ id, label, model })),
+    providers: providers.map(({ id, label, models }) => ({ id, label, model: models[0], models })),
   }
 }
 
@@ -180,6 +151,11 @@ function hasRelevantDocsEvidence(question: string, context: string[]): boolean {
   return matched.length >= 2 && matched.length / query.length >= 0.38
 }
 
+const answerOf = (data: unknown): string => {
+  const d = data as { choices?: { message?: { content?: string | null } }[] }
+  return (d.choices?.[0]?.message?.content ?? '').trim()
+}
+
 export async function handleAi(stores: Stores, ip: string, req: Request, path: string): Promise<Response | null> {
   if (!path.startsWith('/ai/')) return null
 
@@ -222,37 +198,19 @@ export async function handleAi(stores: Stores, ip: string, req: Request, path: s
     `QUESTION:\n${question}`,
   ].join('\n\n')
 
-  const reasoning = selected.model.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}
-  const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), 20_000)
-  try {
-    const r = await fetch(`${selected.base}/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${selected.key}` },
-      body: JSON.stringify({
-        model: selected.model,
+  const result = await chat(
+    candidatesFor(providers, selected.id),
+    (c) => {
+      const thinking = c.model.includes('gpt-oss')
+      return {
         temperature: 0.2,
-        max_tokens: reasoning.reasoning_effort ? 900 : 380,
-        ...reasoning,
-        messages: [
-          { role: 'system', content: SYSTEM },
-          ...history,
-          { role: 'user', content: user },
-        ],
-      }),
-      signal: ctrl.signal,
-    })
-    if (!r.ok) {
-      console.error('ai upstream', selected.id, r.status, (await r.text().catch(() => '')).slice(0, 200))
-      return json({ error: 'ai_upstream' }, 502)
-    }
-    const data = (await r.json()) as { choices?: { message?: { content?: string } }[] }
-    const answer = data.choices?.[0]?.message?.content?.trim()
-    if (!answer) return json({ error: 'ai_empty' }, 502)
-    return json({ answer: plain(answer), provider: selected.id, model: selected.model })
-  } catch {
-    return json({ error: 'ai_unreachable' }, 502)
-  } finally {
-    clearTimeout(timer)
-  }
+        max_tokens: thinking ? 900 : 380,
+        ...(thinking ? { reasoning_effort: 'low' } : {}),
+        messages: [{ role: 'system', content: SYSTEM }, ...history, { role: 'user', content: user }],
+      }
+    },
+    { usable: (d) => Boolean(answerOf(d)) },
+  )
+  if (!result.ok) return json({ error: result.reason === 'rate' ? 'rate_limited' : 'ai_upstream', retryAfter: result.retryAfter }, result.reason === 'rate' ? 429 : 502)
+  return json({ answer: plain(answerOf(result.data)), provider: result.provider, model: result.model, attempts: result.attempts })
 }

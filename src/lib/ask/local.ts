@@ -267,9 +267,31 @@ export function answerLocal(
 
 export type { Chunk }
 
-/** "Add a device...", "anchor everything": a request to do something, not a question about how. */
-export function isCommand(question: string): boolean {
-  const qn = normalize(question)
-  if (has(qn, ['how do i', 'how to', 'how can i', 'lam sao', 'lam the nao', 'cach ', 'huong dan', 'where do i', 'what is', 'la gi', 'why ', 'tai sao', 'vi sao'])) return false
-  return /^(please |hay |xin |giup |giup toi |ban )?(add|create|register|record|log|anchor|verify|export|download|back ?up|archive|set|turn|change|switch|open|go to|share|correct|update|edit|remind|them|tao|dang ky|ghi|neo|xac minh|xuat|tai|sao luu|luu tru|dat|bat|tat|doi|chuyen|mo|chia se|sua|cap nhat|nhac)\b/.test(qn)
+export type Intent = 'request' | 'question' | 'unknown'
+
+const HOW = ['how do i', 'how to', 'how can i', 'how does', 'how is', 'lam sao', 'lam the nao', 'cach ', 'huong dan', 'where do i', 'o dau de']
+const POLITE = [
+  /\b(can|could|would|will) you\b/, /\bplease\b/, /\bi (want|need|would like|d like|wanna|have) to\b/, /\blet s\b/, /\bhelp me\b/, /\b(go ahead|do it|do that)\b/,
+  /\bgiup\b/, /\bho tro toi\b/, /\btoi (muon|can|dinh|hay)\b/, /\bcho toi (them|tao|neo|xuat|doi|mo|sua|xac minh)\b/, /\bban co the\b/, /\blam on\b/, /\bnho ban\b/, /\btien hanh\b/, /\bthuc hien\b/, /\bhay (them|tao|neo|xuat|doi|mo|sua|xac minh|chia se|sao luu)\b/,
+]
+const IMPERATIVE = /^(add|create|register|record|log|anchor|verify|export|download|back ?up|archive|set|turn|change|switch|open|go to|share|correct|update|edit|remind|them|tao|dang ky|ghi|neo|xac minh|xuat|tai ve|sao luu|luu tru|dat|bat|tat|doi|chuyen|mo|chia se|sua|cap nhat|nhac)\b/
+const QUESTION = [
+  /\?\s*$/, /^(what|which|who|where|when|why|is|are|do|does|did|how)\b/, /\b(bao nhieu|la gi|la ai|o dau|khi nao|tai sao|vi sao|nhu the nao|the nao|co phai|dung khong|co khong|chua|duoc khong)\b/,
+]
+
+/**
+ * Is the user asking something or asking the assistant to do something? Used when Agent mode is on.
+ * A polite request wins over a question mark ("Can you add a device?"); "how do I ..." is always a question.
+ */
+export function classifyIntent(question: string): Intent {
+  const qn = normalize(question).replace(/[^a-z0-9?\s]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!qn) return 'unknown'
+  if (has(qn, HOW) || /^(what|why|which|who|when)\b/.test(qn) || has(qn, ['la gi', 'tai sao', 'vi sao'])) return 'question'
+  if (POLITE.some((r) => r.test(qn))) return 'request'
+  if (IMPERATIVE.test(qn.replace(/^(please |hay |xin |giup |giup toi |ban )/, ''))) return /\?\s*$/.test(qn) ? 'question' : 'request'
+  if (QUESTION.some((r) => r.test(qn))) return 'question'
+  return 'unknown'
 }
+
+/** "Add a device...", "anchor everything": a request to do something, not a question. */
+export const isCommand = (question: string): boolean => classifyIntent(question) === 'request'

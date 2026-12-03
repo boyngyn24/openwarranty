@@ -144,3 +144,15 @@ Get test USDC for gas from the [Circle faucet](https://faucet.circle.com).
 ## Agent mode (Ask AI)
 
 When an AI provider is configured and you are signed in, the chat can switch to **Agent mode**. The model reads your records and can act through a fixed set of tools: wallet and USDC balance, statistics, devices, verify on Arc, add a device, add a repair, correct or archive, reminders, passport links, export, backup, anchor events and open pages. Anything that changes records or sends a transaction waits for your confirmation first, and anchoring still asks your wallet to approve. Records are sent to the AI provider only while Agent mode is on. Provider limits apply (a free Groq key allows about 8,000 tokens per minute, so long sessions may be rate limited).
+
+### Model failover
+
+The AI route tries several models in turn. If one is rate limited, unavailable or returns nothing, the next one answers, and a model that just failed is skipped for a while. Order: the provider chosen in the chat first, then every other configured provider, each with its own list of models. Groq limits are per model, so with only a Groq key the chain is `openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`. Add more free keys for deeper backup:
+
+- `GROQ_API_KEY`, optional `GROQ_MODELS` (comma separated, tried first)
+- `GEMINI_API_KEY` (Google AI Studio free tier), optional `GEMINI_MODELS`
+- `OPENROUTER_API_KEY` (free models), optional `OPENROUTER_MODELS`
+- `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (Workers AI free allowance), optional `CLOUDFLARE_MODELS`
+- `AI_API_KEY`, `AI_BASE_URL`, optional `AI_MODELS` for any OpenAI-compatible endpoint
+
+After changing keys run `bun run scripts/deploy-supabase.ts secrets function`. Free tiers have their own limits; check each provider.

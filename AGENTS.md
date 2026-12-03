@@ -86,3 +86,5 @@ Share links must be built with `getShareBase()` from `src/lib/share.ts`.
 ## Ask AI agent mode
 
 `supabase/functions/_shared/agentSpec.ts` is the single list of tools (shared by the server and the browser). `agent.ts` is the model route (`POST /ai/agent`, one turn with tool calling; write tools are sent only when the chat is about doing something). The browser runs the tools in `src/lib/ask/agent/` (`read.ts`, `write.ts`, loop in `index.ts`); risk `write` and `tx` tools pause for a confirmation card. Chat state, including a waiting confirmation, lives in `src/lib/ask/session.ts` so it survives page changes.
+
+`supabase/functions/_shared/llm.ts` runs model failover for `/ai/ask` and `/ai/agent`: candidates are (provider, model) pairs; 429/5xx/404/empty replies move to the next one and put the failed model on a cooldown (in memory per instance).
