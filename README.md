@@ -17,6 +17,7 @@ The public Overview is available before sign-in. It reads registry statistics fr
 - Use optional encrypted backups with merge or replace restore. Photos can sync as encrypted media when the backup is unlocked.
 - Review warranty alerts, activity history, analytics, CSV exports and the interactive workflow/sequence/lifecycle diagrams.
 - Use the optional Ask AI assistant for OpenWarranty help in Vietnamese or English.
+- Read the public About, Privacy Policy and Terms of Use pages (Vietnamese and English) at `/about`, `/privacy` and `/terms`; every page footer links to them. `/.well-known/security.txt` tells researchers how to report a security problem.
 - Switch between light and dark themes, search quickly with Ctrl/Cmd + K, and export local records as JSON.
 
 **Network scope:** Arc Testnet only (Chain ID 5042002). This version does not support mainnet, ownership transfer, issuer attestations, payments, tokens or NFTs.

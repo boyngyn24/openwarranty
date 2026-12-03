@@ -8,6 +8,7 @@ import { logActivity } from '@/lib/activity'
 import { useBootSession, useSession } from '@/lib/session'
 import { useRecords } from '@/lib/useRecords'
 import PublicOverview from '@/components/PublicOverview'
+import LegalLinks from '@/components/LegalLinks'
 
 // Every page is its own chunk: a visitor opening a passport link does not download the dashboard, charts or docs.
 const loaders = {
@@ -38,6 +39,7 @@ const Repairs = lazy(loaders.Repairs)
 const Settings = lazy(loaders.Settings)
 const VerifyCenter = lazy(loaders.VerifyCenter)
 const Warranties = lazy(loaders.Warranties)
+const Legal = lazy(() => import('@/pages/Legal'))
 
 /** Pages a signed-in user opens first. Fetched in idle time so the next click does not wait for the network. */
 const WARM: (keyof typeof loaders)[] = ['Dashboard', 'Products', 'ProductDetail', 'ProductForm', 'Warranties']
@@ -98,6 +100,7 @@ function PublicPage({ children }: { children: ReactNode }) {
         <ErrorBoundary>
           <Suspense fallback={<PageFallback />}>{children}</Suspense>
         </ErrorBoundary>
+        <LegalLinks className="mt-10" />
       </main>
     </div>
   )
@@ -141,6 +144,9 @@ export default function App() {
       <Route path="/settings" element={<Page><Settings /></Page>} />
       <Route path="/passport" element={<PublicPage><Passport /></PublicPage>} />
       <Route path="/p/:id" element={<PublicPage><Passport /></PublicPage>} />
+      <Route path="/about" element={<PublicPage><Legal page="about" /></PublicPage>} />
+      <Route path="/privacy" element={<PublicPage><Legal page="privacy" /></PublicPage>} />
+      <Route path="/terms" element={<PublicPage><Legal page="terms" /></PublicPage>} />
       <Route path="/alerts" element={<Navigate to="/warranties" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -31,6 +31,7 @@ import AskAI from '@/components/AskAI'
 import WalletAvatar from '@/components/WalletAvatar'
 import CommandPalette from './CommandPalette'
 import { NetworkGuard, UsdcBalance } from './NetworkGuard'
+import LegalLinks from './LegalLinks'
 import ProfileMenu from './ProfileMenu'
 
 interface NavItem {
@@ -292,6 +293,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <NetworkGuard />
       <main key={loc.pathname} className="page-in mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
         {children}
+        <LegalLinks className="mt-12" />
       </main>
       {palette && <CommandPalette links={ALL} onClose={() => setPalette(false)} />}
       <AskAI />
