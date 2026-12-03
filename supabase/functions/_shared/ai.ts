@@ -150,7 +150,7 @@ const EXTERNAL_PHRASES = [
   'help me code', 'write a script', 'debug code', 'write a program',
   'make money', 'passive income', 'yield farming', 'farm points', 'airdrop farming',
   'viet code', 'viet chuong trinh', 'lap trinh', 'ma nguon',
-])
+]
 
 function scopeTokens(value: string): string[] {
   const normalized = value

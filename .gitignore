@@ -9,3 +9,4 @@ traces.jsonl
 console.jsonl
 .circle/
 !.env.example
+openwarranty-build.tar.gz
