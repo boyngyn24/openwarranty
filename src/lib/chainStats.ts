@@ -130,6 +130,8 @@ export function summarize(logs: AnchorLog[], now: number, throughBlock = 0): Cha
 
 const TTL = 60_000
 let cache: { at: number; stats: ChainStats } | null = null
+/** The public logs behind the numbers, kept in memory only (never stored), so one wallet's share can be answered. */
+let loadedLogs: AnchorLog[] | null = null
 let inflight: Promise<ChainStats> | null = null
 const listeners = new Set<() => void>()
 
@@ -139,6 +141,7 @@ export function loadChainStats(force = false): Promise<ChainStats> {
   inflight ??= fetchAnchorLogs()
     .then((logs) => {
       const now = Date.now()
+      loadedLogs = logs
       const stats = summarize(logs, now)
       cache = { at: now, stats }
       persist(stats)
@@ -149,6 +152,31 @@ export function loadChainStats(force = false): Promise<ChainStats> {
       inflight = null
     })
   return inflight
+}
+
+export interface MyChainStats {
+  count: number
+  products: number
+  /** events per event type index */
+  byType: number[]
+  firstAt?: number
+  lastAt?: number
+}
+
+/** What one wallet has anchored on the registry. Null until the public logs have loaded. */
+export function myChainStats(address: string | undefined): MyChainStats | null {
+  if (!address || !loadedLogs) return null
+  const a = address.toLowerCase()
+  const mine = loadedLogs.filter((l) => l.controller.toLowerCase() === a)
+  const byType = EVENT_TYPES.map(() => 0)
+  for (const l of mine) if (byType[l.eventType] !== undefined) byType[l.eventType]++
+  return {
+    count: mine.length,
+    products: new Set(mine.map((l) => l.productKey)).size,
+    byType,
+    firstAt: mine[0]?.timestamp,
+    lastAt: mine[mine.length - 1]?.timestamp,
+  }
 }
 
 const STORE_KEY = 'openwarranty:chainstats:v1'

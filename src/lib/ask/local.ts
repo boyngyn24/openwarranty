@@ -2,8 +2,9 @@ import type { Product } from '@/lib/types'
 import { warrantyStatus } from '@/lib/warranty'
 import en from '@/i18n/en'
 import vi from '@/i18n/vi'
-import type { ChainStats } from '@/lib/chainStats'
+import type { ChainStats, MyChainStats } from '@/lib/chainStats'
 import { isClearlyExternal, normalize, retrieve, type Chunk } from './corpus'
+import { insightAnswer } from './insights'
 import { nextSteps } from './nextSteps'
 import { findHowTo, type Action } from './playbook'
 
@@ -162,11 +163,23 @@ function chainAnswer(question: string, lang: Lang, products: Product[], chain: C
  * Answer in priority order: the user's own records, the app's explicit next-step shortcut,
  * then RAG over the bilingual Docs corpus. No model is called unless retrieval finds relevant DApp evidence.
  */
-export function answerLocal(question: string, lang: Lang, products: Product[], now: number, chain: ChainStats | null = null): Answer {
+export function answerLocal(
+  question: string,
+  lang: Lang,
+  products: Product[],
+  now: number,
+  chain: ChainStats | null = null,
+  /** Who is asking: a signed-in wallet gets statistics and analysis of its own records. */
+  me: { signedIn: boolean; mine: MyChainStats | null } = { signedIn: products.length > 0, mine: null },
+): Answer {
   const qn = normalize(question)
 
   // Reject clear external topics before local record shortcuts, so an unrelated mixed prompt cannot bypass RAG.
   if (isClearlyExternal(question)) return { text: T[lang].scope, sources: [], offTopic: true }
+
+  // Statistics and analysis of the signed-in wallet's own records: computed on the device, never sent to a model.
+  const insight = insightAnswer(question, { lang, signedIn: me.signedIn, products, now, mine: me.mine, chain })
+  if (insight) return { text: insight.text, sources: [], fromRecords: true, actions: insight.actions }
 
   // Structured questions about the user's own records stay local and never go to a model.
   const mine = recordsAnswer(question, lang, products, now)

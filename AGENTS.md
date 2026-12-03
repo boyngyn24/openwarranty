@@ -69,3 +69,10 @@ Share links must be built with `getShareBase()` from `src/lib/share.ts`.
 - `/about`, `/privacy`, `/terms` render `src/pages/Legal.tsx` from `src/docs/legal.ts` (vi and en). Keep the privacy text in step with what the code stores: browser storage, encrypted share/backup/media blobs, rate-limit counters, Google sign-in cookies, optional Ask AI.
 - `CONTACT_URL` and `SECURITY_URL` in `src/docs/legal.ts` point to GitHub; swap in a mailbox once one exists. `public/.well-known/security.txt` has an Expires date (renew yearly) and a Canonical URL that must follow the production domain.
 - `LegalLinks` is the footer used by the workspace shell and by public pages.
+
+## Ask AI: signed-in insights
+
+- `src/lib/ask/insights.ts` answers statistics and analysis questions about the signed-in wallet's own records (report, spending, category and brand split, repairs, anchor rate, recent activity, documents, what this wallet anchored on Arc, a device by name). It runs only on the device and never calls a model. `answerLocal` tries it first; it returns null for docs and how-to questions, which keep using the playbook and RAG.
+- On-chain numbers for one wallet come from `myChainStats` in `chainStats.ts` (public logs held in memory only). The records summary sent to a model (opt-in) now starts with a totals line and still carries no prices, serials or sellers.
+- Answers are markdown: `FormattedText` renders pipe tables (header, separator, rows; numeric cells right-aligned, scrolls sideways in the chat). Insights build tables with `table()` in `insights.ts`; a model that answers with a markdown table renders the same way.
+- Comparisons and rankings: `compare` (named devices side by side, better value marked with a check) and `ranking` use `deviceScore` (warranty 40, repairs 20, share anchored 25, receipt/warranty card/price 15). The score describes coverage and record quality from the user's own data, never product quality. `network` compares this wallet with the whole registry from public numbers only.
