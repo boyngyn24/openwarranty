@@ -5,7 +5,7 @@ import { ARC_CHAIN_ID, REGISTRY_ABI, REGISTRY_ADDRESS } from '@/contracts/regist
 import { circleAnchor } from './circleSession'
 import { useSession } from './session'
 import { logActivity, type ActivityInput } from './activity'
-import { eventTypeIndex } from './commitment'
+import { eventTypeIndex, recomputeLocal } from './commitment'
 import { readOnchainEvent } from './verify'
 import type { AnchorState, LifecycleEvent, Product } from './types'
 
@@ -240,6 +240,14 @@ export function useAnchor(update: UpdateProduct) {
           patchAnchor(update, product.id, key, prior.status === 'PENDING' ? { status: 'LOCAL' } : prior)
           note('anchor_cancelled')
         } else {
+          // The transaction can land even when reading its status failed (a dropped poll, a closed tab):
+          // if the registry already holds this exact event, it is anchored, not failed.
+          const onchain = client ? await readOnchainEvent(client, ev.eventKey as Hex).catch(() => null) : null
+          if (onchain && onchain.commitment.toLowerCase() === recomputeLocal(ev).toLowerCase()) {
+            patchAnchor(update, product.id, key, { status: 'CONFIRMED', anchoredAt: onchain.anchoredAt * 1000 })
+            note('anchor_confirmed', { detail: 'on-chain' })
+            return { ok: true }
+          }
           patchAnchor(update, product.id, key, { status: 'FAILED', error: kind, detail: errorDetail(e) })
           note('anchor_failed', { detail: kind })
         }
