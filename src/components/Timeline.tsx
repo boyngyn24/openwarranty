@@ -25,6 +25,7 @@ const ERR_KEY: Record<AnchorErrorKind, DictKey> = {
   network: 'errNetwork',
   noContract: 'errNoContract',
   expired: 'errExpired',
+  walletParams: 'errWalletParams',
   unknown: 'errUnknown',
 }
 

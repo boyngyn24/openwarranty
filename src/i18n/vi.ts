@@ -123,6 +123,7 @@ const vi: Dict = {
   errReverted: 'Registry đã từ chối giao dịch. Vui lòng thử lại.',
   errNetwork: 'Lỗi mạng. Kiểm tra kết nối và thử lại.',
   errSequence: 'Các sự kiện trước của sản phẩm này chưa có trên chuỗi nên sự kiện này chưa thể nối tiếp. Hãy neo các sự kiện trước trước.',
+  errWalletParams: 'Ví từ chối các trường của giao dịch. Trong ví, hãy xóa mạng Arc Testnet rồi bấm Neo lại để ứng dụng thêm lại (chain 5042002, RPC https://rpc.testnet.arc.io).',
   errUnknown: 'Neo thất bại và ví không cho biết lý do. Kiểm tra kết nối và số dư rồi bấm Neo lại.',
   errNoContract: 'Chưa cấu hình contract registry.',
   connectToAnchor: 'Kết nối ví để neo.',

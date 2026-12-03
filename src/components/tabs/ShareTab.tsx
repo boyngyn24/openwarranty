@@ -12,6 +12,12 @@ import { uploadCover } from '@/lib/media'
 import { useRecords } from '@/lib/useRecords'
 import type { Product } from '@/lib/types'
 
+/**
+ * Address of the deployed app (for example https://openwarranty.vercel.app). When set, share links always point
+ * there, even while the app is open inside the Arc Studio preview, where getShareBase() would return a studio.arc.io address.
+ */
+const PUBLIC_APP_URL = (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.trim().replace(/\/+$/, '') || undefined
+
 export default function ShareTab({ product }: { product: Product }) {
   const { t, tx, lang } = useT()
   const { log, address } = useRecords()
@@ -25,7 +31,7 @@ export default function ShareTab({ product }: { product: Product }) {
 
   useEffect(() => {
     let alive = true
-    void getShareBase().then((b) => alive && setBase(b))
+    void getShareBase().then((b) => alive && setBase(PUBLIC_APP_URL ?? b))
     return () => {
       alive = false
     }

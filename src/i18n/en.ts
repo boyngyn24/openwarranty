@@ -121,6 +121,7 @@ const en = {
   errReverted: 'The registry rejected the transaction. Please try again.',
   errNetwork: 'Network issue. Check your connection and retry.',
   errSequence: 'Earlier events of this product are not on the chain yet, so this one cannot follow them. Anchor the earlier events first.',
+  errWalletParams: 'Your wallet refused the transaction fields. In your wallet, remove the Arc Testnet network, then press Anchor again so the app adds it back (chain 5042002, RPC https://rpc.testnet.arc.io).',
   errUnknown: 'The anchor failed and the wallet gave no reason. Check your connection and balance, then press Anchor again.',
   errNoContract: 'Registry contract is not configured.',
   connectToAnchor: 'Connect your wallet to anchor.',

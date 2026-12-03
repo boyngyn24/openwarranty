@@ -9,18 +9,37 @@ import { eventTypeIndex } from './commitment'
 import { readOnchainEvent } from './verify'
 import type { AnchorState, LifecycleEvent, Product } from './types'
 
-export type AnchorErrorKind = 'rejected' | 'funds' | 'wrongController' | 'sequence' | 'reverted' | 'network' | 'noContract' | 'expired' | 'unknown'
+export type AnchorErrorKind = 'rejected' | 'funds' | 'wrongController' | 'sequence' | 'reverted' | 'network' | 'noContract' | 'expired' | 'walletParams' | 'unknown'
 
-/** A short, single-line reason taken from the raw error, for display next to a failed anchor. */
+/**
+ * A short, single-line reason taken from the raw error, for display next to a failed anchor. viem puts the
+ * wallet's own wording in `details` / `cause`, so include it: "Invalid parameters" alone says nothing.
+ */
 export function errorDetail(e: unknown): string {
-  const err = e as { shortMessage?: string; message?: string }
-  return (err?.shortMessage ?? err?.message ?? '').replace(/\s+/g, ' ').trim().slice(0, 220)
+  const err = e as { shortMessage?: string; message?: string; details?: string; cause?: { message?: string; details?: string } }
+  const head = err?.shortMessage ?? err?.message ?? ''
+  const why = err?.cause?.details ?? err?.details ?? err?.cause?.message ?? ''
+  const text = why && !head.includes(why) ? `${head} (${why})` : head
+  return text.replace(/\s+/g, ' ').trim().slice(0, 260)
+}
+
+/** True when the wallet (or the RPC behind it) refused the transaction fields, not the user and not the contract. */
+function isInvalidParams(e: unknown): boolean {
+  // viem wraps the wallet's error two or three levels deep (ContractFunctionExecutionError > TransactionExecutionError > RPC error).
+  let cur = e as { code?: number; name?: string; shortMessage?: string; message?: string; cause?: unknown } | undefined
+  for (let depth = 0; cur && depth < 6; depth++) {
+    if (cur.code === -32602 || cur.name === 'InvalidParamsRpcError') return true
+    if (`${cur.shortMessage ?? ''} ${cur.message ?? ''}`.toLowerCase().includes('invalid parameters were provided')) return true
+    cur = cur.cause as typeof cur
+  }
+  return false
 }
 
 export function classifyError(e: unknown): AnchorErrorKind {
   const err = e as { code?: number; message?: string; shortMessage?: string; cause?: { code?: number } }
   const msg = `${err?.shortMessage ?? ''} ${err?.message ?? ''}`.toLowerCase()
   if (err?.code === 155104 || msg.includes('expired')) return 'expired'
+  if (isInvalidParams(e)) return 'walletParams'
   if (err?.code === 4001 || err?.cause?.code === 4001 || msg.includes('user rejected') || msg.includes('user denied') || msg.includes('cancel')) return 'rejected'
   if (msg.includes('unauthorizedcontroller')) return 'wrongController'
   if (msg.includes('insufficient funds') || msg.includes('exceeds balance') || msg.includes('insufficient balance')) return 'funds'
@@ -151,15 +170,36 @@ export function useAnchor(update: UpdateProduct) {
           const est = await client.estimateFeesPerGas().catch(() => undefined)
           const maxFeePerGas = est?.maxFeePerGas && est.maxFeePerGas > FEE_FLOOR ? est.maxFeePerGas : FEE_FLOOR
           const maxPriorityFeePerGas = est?.maxPriorityFeePerGas && est.maxPriorityFeePerGas < maxFeePerGas ? est.maxPriorityFeePerGas : 1_000_000_000n
-          hash = await writeContractAsync({
-            address: registry,
-            abi: REGISTRY_ABI,
-            functionName: 'anchorEvent',
-            args,
-            chainId: ARC_CHAIN_ID,
-            maxFeePerGas,
-            maxPriorityFeePerGas,
-          })
+          // Fixing the gas limit here means the wallet does not have to estimate it through its own saved RPC.
+          const estimatedGas = await client
+            .estimateContractGas({ address: registry, abi: REGISTRY_ABI, functionName: 'anchorEvent', args, account: address })
+            .catch(() => undefined)
+          const gas = estimatedGas ? (estimatedGas * 13n) / 10n : undefined
+          const base = { address: registry, abi: REGISTRY_ABI, functionName: 'anchorEvent', args, chainId: ARC_CHAIN_ID, ...(gas ? { gas } : {}) } as const
+
+          // Some wallets (MetaMask with a stale saved Arc network) reject EIP-1559 fields with "Invalid parameters".
+          // Arc accepts all three shapes, so on that exact error try the next one instead of failing the anchor.
+          const attempts: Array<() => Promise<Hex>> = [
+            () => writeContractAsync({ ...base, maxFeePerGas, maxPriorityFeePerGas }),
+            async () => {
+              const price = await client.getGasPrice().catch(() => FEE_FLOOR)
+              return writeContractAsync({ ...base, gasPrice: price > FEE_FLOOR ? price : FEE_FLOOR })
+            },
+            () => writeContractAsync(base),
+          ]
+          let sent: Hex | undefined
+          let lastErr: unknown
+          for (const send of attempts) {
+            try {
+              sent = await send()
+              break
+            } catch (err) {
+              lastErr = err
+              if (!isInvalidParams(err)) throw err
+            }
+          }
+          if (!sent) throw lastErr
+          hash = sent
         }
         patchAnchor(update, product.id, key, { status: 'PENDING', txHash: hash })
         note('anchor_submitted', { txHash: hash })

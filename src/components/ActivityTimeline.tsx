@@ -17,6 +17,7 @@ const ERR_DETAIL: Record<string, DictKey> = {
   expired: 'errExpired',
   'no-log': 'errReverted',
   network: 'errNetwork',
+  walletParams: 'errWalletParams',
   unknown: 'errUnknown',
   noContract: 'errNoContract',
 }
