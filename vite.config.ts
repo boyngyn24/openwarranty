@@ -40,8 +40,6 @@ export default defineConfig(({ mode }) => {
       'wagmi/connectors',
       'viem',
       'viem/chains',
-      'connectkit',
-      'framer-motion',
       'lucide-react',
       'sonner',
       'react-router-dom',
@@ -53,6 +51,24 @@ export default defineConfig(({ mode }) => {
       'vite-plugin-node-polyfills/shims/global',
       'vite-plugin-node-polyfills/shims/process',
     ],
+  },
+  build: {
+    // Source maps stay off in production: they would publish the original source next to the bundle.
+    sourcemap: false,
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        // Stable vendor chunks cache across deploys, and the app code changes without invalidating them.
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined
+          if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) return 'vendor-react'
+          if (/node_modules\/(lucide-react|sonner)\//.test(id)) return 'vendor-ui'
+          if (/node_modules\/(viem|ox|abitype|@noble|@scure)\//.test(id)) return 'vendor-viem'
+          if (/node_modules\/(wagmi|@wagmi|@tanstack)\//.test(id)) return 'vendor-wagmi'
+          return undefined
+        },
+      },
+    },
   },
   server: {
     allowedHosts: true,

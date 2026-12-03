@@ -35,6 +35,15 @@ const DATE_FIELDS = new Set(['purchaseDate', 'warrantyStart', 'warrantyEnd', 're
 const HASH_FIELDS = new Set(['receiptHashes', 'docHashes', 'docSha256'])
 
 /** Human readable value for a snapshot field. */
+/**
+ * Text that came from someone else's passport link. Removes the characters used to make fake text look real:
+ * control characters, zero-width characters and the bidirectional overrides that reverse or hide what you read.
+ * Only for display. Commitments are always computed from the raw value.
+ */
+export function safeText(value: string): string {
+  return value.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, '').slice(0, 2000)
+}
+
 export function displayValue(key: string, value: string, tx: Tx, lang: string): string {
   if (!value) return '—'
   if (key === 'category') return tx(`cat_${value}`)
@@ -43,7 +52,7 @@ export function displayValue(key: string, value: string, tx: Tx, lang: string): 
   if (key === 'field') return tx(`fl_${value}`)
   if (DATE_FIELDS.has(key)) return formatDate(value, lang)
   if (HASH_FIELDS.has(key)) return value.split(',').map((h) => shortHex(`0x${h}`, 6, 4)).join(', ')
-  return value
+  return safeText(value)
 }
 
 /** Two letters for an avatar: from a name when there is one, otherwise from the wallet address. */

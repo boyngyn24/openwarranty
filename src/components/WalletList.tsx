@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useConnect, type Connector } from 'wagmi'
-import { useModal } from 'connectkit'
 import { arcTestnet } from 'viem/chains'
 import { Loader2, MoreHorizontal, QrCode, Wallet } from 'lucide-react'
 import { useT } from '@/i18n'
+
+const WalletConnectModal = lazy(() => import('./WalletConnectModal'))
 
 interface Row {
   connector: Connector
@@ -19,7 +20,7 @@ function message(e: unknown): string {
 export default function WalletList() {
   const { t } = useT()
   const { connectors, connectAsync, isPending, variables } = useConnect()
-  const { setOpen } = useModal()
+  const [qrOpen, setQrOpen] = useState(false)
   const [more, setMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -74,7 +75,7 @@ export default function WalletList() {
         })}
         {walletConnect && (
           <li>
-            <button type="button" className={rowClass} onClick={() => setOpen(true)}>
+            <button type="button" className={rowClass} onClick={() => setQrOpen(true)}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 ring-1 ring-line">
                 <QrCode size={18} className="text-ink-soft" aria-hidden="true" />
               </span>
@@ -92,6 +93,11 @@ export default function WalletList() {
           </span>
           {more ? t('walletLess') : t('walletMore')}
         </button>
+      )}
+      {qrOpen && (
+        <Suspense fallback={null}>
+          <WalletConnectModal onClose={() => setQrOpen(false)} />
+        </Suspense>
       )}
       {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
       {rows.length === 0 && !walletConnect && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">{t('noWalletHint')}</p>}

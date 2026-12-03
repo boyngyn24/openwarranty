@@ -245,6 +245,8 @@ const vi: Dict = {
   ppController: 'Người kiểm soát hồ sơ',
   ppPassportId: 'Mã passport',
   ppCaveat: 'Nhãn bằng chứng mô tả cách thông tin được nhập. Đây không phải bảo đảm của OpenWarranty.',
+  ppUnverifiedWarn: 'Chưa phải mọi sự kiện trên trang này khớp với Arc. Hãy coi nội dung là chưa xác thực: đừng gọi số điện thoại, mở liên kết hay chuyển tiền chỉ vì nó.',
+  ppHostWarn: 'Trang này nằm ở địa chỉ không chính thức. Ứng dụng chính thức ở',
   ppSharedAt: 'Chia sẻ lúc',
 
   setLang: 'Ngôn ngữ',

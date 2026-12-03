@@ -168,6 +168,10 @@ async function buildSdk(): Promise<W3SSdk> {
 /** Call once on app start. Restores a session or finishes a Google redirect. */
 export async function bootCircle(): Promise<void> {
   if (booted || !circleConfigured) return
+  // The Circle SDK (with its crypto and Google auth code) is the heaviest part of the app. Load it at start-up only
+  // when there is something to restore: a live session, or a Google redirect on its way back (it leaves a device token).
+  // Everyone else gets it on the first click of "Sign in with Google", which builds the SDK itself.
+  if (!getCookie('ow_userToken') && !getCookie('ow_deviceToken')) return
   booted = true
   trace(`boot: userToken cookie ${getCookie('ow_userToken') ? 'yes' : 'no'}, wallet cookie ${readWallet() ? 'yes' : 'no'}`)
   try {

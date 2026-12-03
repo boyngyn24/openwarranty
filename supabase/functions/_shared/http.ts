@@ -17,6 +17,30 @@ function originAllowed(origin: string): boolean {
   })
 }
 
+/** True when ALLOWED_ORIGINS is configured (the origin guard and the CORS allow-list both depend on it). */
+export const originsConfigured = (): boolean => (env('ALLOWED_ORIGINS') ?? '').split(',').some((s) => s.trim())
+
+/**
+ * CORS only stops a browser from READING a response. A hostile page can still make the browser SEND a POST, so
+ * state-changing requests that carry an Origin outside the allow-list are refused before any handler runs.
+ * Requests without an Origin (curl, server to server) are unaffected: they hold no ambient browser credentials.
+ * With ALLOWED_ORIGINS unset (local dev) the guard is off.
+ */
+export function originRefused(req: Request): boolean {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return false
+  const origin = req.headers.get('origin')
+  if (!origin || !originsConfigured()) return false
+  return !originAllowed(origin)
+}
+
+/** Headers every API response carries: the API serves JSON and opaque bytes only, never a page. */
+export const SECURITY_HEADERS: Record<string, string> = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+  'cross-origin-resource-policy': 'cross-origin',
+}
+
 export function corsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get('origin')
   if (!origin || !originAllowed(origin)) return {}
@@ -32,13 +56,19 @@ export function corsHeaders(req: Request): Record<string, string> {
 export const json = (data: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(data), { status, headers: { ...HEADERS_JSON, ...extra } })
 
+/**
+ * The caller's address, used as the rate-limit key. cf-connecting-ip is set by the edge and cannot be forged by
+ * the client. x-forwarded-for is client-controlled, so it is only read when the operator says a trusted proxy
+ * sits in front (TRUST_FORWARDED_FOR=1); the LAST entry is the one that proxy appended.
+ */
 export function clientIp(req: Request): string {
-  return (
-    req.headers.get('cf-connecting-ip') ??
-    req.headers.get('x-real-ip') ??
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    'local'
-  )
+  const edge = req.headers.get('cf-connecting-ip') ?? req.headers.get('x-real-ip')
+  if (edge) return edge.trim().slice(0, 64)
+  if (env('TRUST_FORWARDED_FOR') === '1') {
+    const parts = req.headers.get('x-forwarded-for')?.split(',').map((s) => s.trim()).filter(Boolean)
+    if (parts?.length) return parts[parts.length - 1].slice(0, 64)
+  }
+  return 'local'
 }
 
 export async function readJson(req: Request, maxBytes: number): Promise<Record<string, unknown> | null> {

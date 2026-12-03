@@ -128,6 +128,15 @@ export function useAnchor(update: UpdateProduct) {
           ev.version,
           eventTypeIndex(ev.type),
         ] as const
+        // Fee and gas lookups do not depend on the simulation, so they run beside it instead of after it.
+        const prep =
+          kind === 'circle'
+            ? undefined
+            : Promise.all([
+                client.estimateFeesPerGas().catch(() => undefined),
+                client.estimateContractGas({ address: registry, abi: REGISTRY_ABI, functionName: 'anchorEvent', args, account: address }).catch(() => undefined),
+              ])
+        prep?.catch(() => undefined)
         try {
           await client.simulateContract({
             address: registry,
@@ -167,13 +176,10 @@ export function useAnchor(update: UpdateProduct) {
           )) as Hex
         } else {
           // Arc's mempool rejects a maxFeePerGas under 20 gwei. Some wallets estimate lower, so set it explicitly.
-          const est = await client.estimateFeesPerGas().catch(() => undefined)
+          const [est, estimatedGas] = (await prep) ?? [undefined, undefined]
           const maxFeePerGas = est?.maxFeePerGas && est.maxFeePerGas > FEE_FLOOR ? est.maxFeePerGas : FEE_FLOOR
           const maxPriorityFeePerGas = est?.maxPriorityFeePerGas && est.maxPriorityFeePerGas < maxFeePerGas ? est.maxPriorityFeePerGas : 1_000_000_000n
           // Fixing the gas limit here means the wallet does not have to estimate it through its own saved RPC.
-          const estimatedGas = await client
-            .estimateContractGas({ address: registry, abi: REGISTRY_ABI, functionName: 'anchorEvent', args, account: address })
-            .catch(() => undefined)
           const gas = estimatedGas ? (estimatedGas * 13n) / 10n : undefined
           const base = { address: registry, abi: REGISTRY_ABI, functionName: 'anchorEvent', args, chainId: ARC_CHAIN_ID, ...(gas ? { gas } : {}) } as const
 

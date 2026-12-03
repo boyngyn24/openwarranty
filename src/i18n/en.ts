@@ -243,6 +243,8 @@ const en = {
   ppController: 'Record controller',
   ppPassportId: 'Passport ID',
   ppCaveat: 'Evidence labels describe how the information was entered. They are not a guarantee by OpenWarranty.',
+  ppUnverifiedWarn: 'Not every event on this page matches Arc. Treat the text as unverified: do not call phone numbers, open links or send money because of it.',
+  ppHostWarn: 'This page is on an unofficial address. The official app is at',
   ppSharedAt: 'Shared',
 
   setLang: 'Language',

@@ -43,8 +43,13 @@ export async function createShortShare(payload: PassportPayload): Promise<{ id: 
   return { id: data.id, key: toB64Url(new Uint8Array(await crypto.subtle.exportKey('raw', key))) }
 }
 
+const SHARE_ID = /^[A-Za-z0-9]{6,32}$/
+const KEY_B64 = /^[A-Za-z0-9_-]{22}$/
+const MAX_CT_CHARS = 140_000
+
 export async function loadShortShare(id: string, keyB64: string): Promise<PassportPayload> {
-  if (!keyB64) throw new ShareError('badKey')
+  if (!SHARE_ID.test(id)) throw new ShareError('notFound')
+  if (!keyB64 || !KEY_B64.test(keyB64)) throw new ShareError('badKey')
   let res: Response
   try {
     res = await fetch(`${API}/${encodeURIComponent(id)}`)
@@ -54,7 +59,7 @@ export async function loadShortShare(id: string, keyB64: string): Promise<Passpo
   if (res.status === 404 && res.headers.get('content-type')?.includes('application/json')) throw new ShareError('notFound')
   if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) throw new ShareError('unreachable')
   const { ct } = (await res.json()) as { ct?: string }
-  if (!ct) throw new ShareError('notFound')
+  if (!ct || typeof ct !== 'string' || ct.length > MAX_CT_CHARS) throw new ShareError('notFound')
   try {
     const blob = fromB64Url(ct)
     const key = await crypto.subtle.importKey('raw', fromB64Url(keyB64) as BufferSource, 'AES-GCM', false, ['decrypt'])

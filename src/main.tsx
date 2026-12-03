@@ -17,7 +17,6 @@ import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { WagmiProvider } from 'wagmi'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { ConnectKitProvider } from 'connectkit'
 import { Toaster } from 'sonner'
 import { BrowserRouter } from 'react-router-dom'
 import { I18nProvider } from './i18n'
@@ -72,24 +71,15 @@ const StudioWatermark = () => (
 
 installShareSync()
 
-/** ConnectKit and the toasts follow the app theme. */
+/** The toasts follow the app theme. */
 function ThemedProviders({ children }: { children: ReactNode }) {
   const { theme } = useTheme()
   return (
-    <ConnectKitProvider
-      mode={theme}
-      customTheme={{
-        '--ck-font-family': "'DM Sans', sans-serif",
-        '--ck-primary-button-background': '#3B6EF6',
-        '--ck-primary-button-hover-background': '#5582FA',
-        '--ck-primary-button-color': '#ffffff',
-        '--ck-primary-button-border-radius': '10px',
-      }}
-    >
+    <>
       {children}
       <StudioWatermark />
       <Toaster position="top-center" theme={theme} />
-    </ConnectKitProvider>
+    </>
   )
 }
 
