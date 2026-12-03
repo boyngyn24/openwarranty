@@ -265,6 +265,28 @@ function documents(f: Facts, c: InsightContext): Insight {
   }
 }
 
+/** Every live device as one table row: the plain "show me my products in a table" answer. */
+function inventory(f: Facts, c: InsightContext): Insight {
+  const L = (e: string, v: string) => (c.lang === 'vi' ? v : e)
+  const d = dict(c.lang)
+  const rows = [...f.live]
+    .sort((a, b) => deviceScore(b, c.now).total - deviceScore(a, c.now).total)
+    .slice(0, 15)
+    .map((p) => {
+      const s = warrantyStatus(p, c.now)
+      const n = p.purchase?.price ? parseAmount(p.purchase.price) : null
+      const price = p.purchase?.price ? (n !== null ? money(n, p.purchase.currency.trim().toUpperCase(), c.lang) : p.purchase.price) : '-'
+      const warranty = !p.warranty?.end ? '-' : s.kind === 'expired' ? L('expired', 'đã hết') : L(`${s.daysLeft} d left`, `còn ${s.daysLeft} ngày`)
+      const anchored = p.events.filter((e) => e.anchor.status === 'CONFIRMED').length
+      return [p.core.name, d[`cat_${p.core.category}`] ?? p.core.category, warranty, price, p.repairs.length, `${anchored}/${p.events.length}`, deviceScore(p, c.now).total]
+    })
+  const more = f.live.length > rows.length ? `\n\n${L(`Showing the first ${rows.length} of ${f.live.length} devices.`, `Hiển thị ${rows.length} trên ${f.live.length} thiết bị.`)}` : ''
+  return {
+    text: [`**${L('Your devices', 'Thiết bị của bạn')}**`, '', table([L('Device', 'Thiết bị'), L('Type', 'Loại'), L('Warranty', 'Bảo hành'), L('Price', 'Giá mua'), L('Repairs', 'Sửa'), L('Anchored', 'Đã neo'), L('Score', 'Điểm')], rows)].join('\n') + more,
+    actions: [{ to: '/products', label: L('My products', 'Sản phẩm của tôi') }],
+  }
+}
+
 function mineOnChain(f: Facts, c: InsightContext): Insight {
   const L = (e: string, v: string) => (c.lang === 'vi' ? v : e)
   const m = c.mine
@@ -422,24 +444,29 @@ export function insightAnswer(question: string, c: InsightContext): Insight | nu
   const wRecent = has(q, ['gan day', 'recent', 'latest', '7 ngay', '30 ngay', 'tuan nay', 'this week', 'last week', 'this month', 'thang nay', 'hom nay', 'today', 'moi nhat', 'hoat dong', 'activity'])
   const wDocs = has(q, ['tai lieu', 'giay to', 'hoa don', 'receipt', 'document', 'invoice', 'the bao hanh', 'warranty card']) && has(q, ['bao nhieu', 'how many', ' co ', 'toi', ' my ', 'thieu', 'missing', 'chua co', 'without', 'thong ke'])
   const wMine = has(q, ['cua toi', 'toi da', ' my ', 'vi nay', 'vi cua', 'this wallet']) && has(q, ['arc', 'registry', 'tren chuoi', 'on-chain', 'onchain', 'on chain', 'blockchain', 'chain']) && has(q, ['neo', 'anchor', 'bao nhieu', 'how many', 'thong ke', 'stat', 'gi '])
-  const wCompare = has(q, ['so sanh', 'so voi', 'compare', 'comparison', ' vs ', 'versus', 'doi chieu'])
+  const wCompare = has(q, ['so sanh', 'so voi', 'compare', 'comparison', ' vs ', 'versus', 'doi chieu', 'khac nhau', 'hon kem', 'nao hon', 'difference', 'which is better', 'better than'])
   const wNetwork = has(q, ['toan mang', 'toan registry', 'network', 'everyone', 'all wallets', 'other wallets', 'cac vi khac', 'vi khac', 'vi trung binh', 'average wallet', 'moi nguoi', 'nguoi dung khac', 'other users'])
-  const wBest = has(q, ['tot nhat', 'tot hon', 'tot khong', 'nen giu', 'dang tin', 'best', 'healthiest', 'xep hang', 'ranking', 'rank ', 'top thiet bi', 'top device', 'in the best shape', 'tinh trang tot'])
+  const wBest = has(q, ['tot nhat', 'tot hon', 'tot khong', ' tot ', 'nen giu', 'good ', 'better', 'dang tin', 'best', 'healthiest', 'xep hang', 'ranking', 'rank ', 'top thiet bi', 'top device', 'in the best shape', 'tinh trang tot'])
   const wWorst = has(q, ['kem nhat', 'te nhat', 'yeu nhat', 'worst', 'weakest', 'can chu y nhat', 'needs attention', 'most attention', 'can xu ly'])
 
+  const wTable = has(q, ['dang bang', 'tao bang', 'lap bang', 've bang', 'bang so sanh', 'bang thong ke', 'bang phan tich', 'bang tong hop', ' table', 'tabular'])
+  const wList = has(q, ['liet ke', 'danh sach', ' list ', ' show ', 'cho xem', 'hien thi', 'tat ca san pham', 'all my', 'all devices', 'all products'])
   const person = has(q, [' toi ', 'cua toi', 'cua minh', ' my ', ' mine', ' i ', ' minh ', 'of mine'])
   // Questions about how the app works go to the docs and the playbook, not to a personal report.
-  const docsLike = has(q, ['la gi', 'what is', 'giai thich', 'explain', ' how do', ' how to', ' cach ', 'lam sao', 'lam the nao', 'huong dan', ' nut ', 'button', ' trang ', ' page', ' tab '])
-  if (docsLike && !person) return null
+  const docsLike = has(q, ['la gi', 'what is', 'giai thich', 'explain', ' how do', ' how to', ' cach ', 'lam sao', 'lam the nao', 'huong dan', ' nut ', 'button', ' page', ' tab ']) || /(?<!tinh) trang /.test(q)
+  const personStrong = has(q, [' toi ', 'cua toi', 'cua minh', ' my ', ' mine', 'of mine'])
+  if (docsLike && !personStrong) return null
   if (docsLike && findHowTo(question, c.lang)) return null
 
   const live = c.products.filter((p) => !p.archived)
   const named = namedProducts(q, live)
+  // A signed-in user asking about "products", "devices" or "warranties" means their own, even without saying "my".
+  const ownData = c.signedIn && live.length > 0 && has(q, ['san pham', 'thiet bi', 'bao hanh', ' device', ' product', 'warrant', 'repair', 'sua chua', 'hoa don', 'receipt'])
   const wNet = (wCompare || wBest) && wNetwork
-  const wanted = wReport || wSpend || wCategory || wBrand || wRepair || wRate || wRecent || wDocs || wMine || wCompare || wBest || wWorst || wNet || named.length > 0
+  const wanted = wTable || (wList && ownData) || wReport || wSpend || wCategory || wBrand || wRepair || wRate || wRecent || wDocs || wMine || wCompare || wBest || wWorst || wNet || named.length > 0
   if (!wanted) return null
   // A bare keyword in an impersonal sentence ("how much does it cost to anchor?") is not a request about the user's records.
-  if (named.length === 0 && !wMine && !wNet && !person && words > (wReport || wCompare || wBest || wWorst ? 6 : 4)) return null
+  if (named.length === 0 && !wMine && !wNet && !person && !ownData && words > (wReport || wCompare || wBest || wWorst ? 6 : 4)) return null
 
   const L = (e: string, v: string) => (c.lang === 'vi' ? v : e)
   if (!c.signedIn) return { text: L('Sign in first and I can analyse your own devices, warranties, repairs and anchors. Everything stays on your device.', 'Hãy đăng nhập trước, rồi tôi phân tích được thiết bị, bảo hành, sửa chữa và các lần neo của chính bạn. Mọi thứ vẫn nằm trên thiết bị của bạn.'), actions: [{ to: 'login', label: L('Connect wallet', 'Kết nối ví') }] }
@@ -466,5 +493,6 @@ export function insightAnswer(question: string, c: InsightContext): Insight | nu
   if (wBrand) return breakdown(f, c, 'brand')
   if (wDocs) return documents(f, c)
   if (wRecent) return recent(f, c)
-  return report(f, c)
+  if (wReport) return report(f, c)
+  return inventory(f, c)
 }
