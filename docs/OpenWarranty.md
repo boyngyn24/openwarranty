@@ -31,7 +31,7 @@ Hướng phát triển: trở thành "hộ chiếu sản phẩm" (Open Product P
 | Contract `OpenWarrantyRegistry` | Ghi lại dấu vân tay các sự kiện trên Arc Testnet |
 | Arc Testnet | Mạng blockchain, phí gas trả bằng USDC thử nghiệm |
 
-Không có máy chủ nào lưu hồ sơ của bạn. Ngoại lệ duy nhất: khi bạn tạo liên kết chia sẻ rút gọn, một máy chủ nhỏ lưu bản mã hóa của passport.
+Backend không lưu hồ sơ ở dạng đọc được. Tùy tính năng bạn bật, máy chủ chỉ giữ các payload đã mã hóa: passport của liên kết rút gọn, bản sao lưu tùy chọn và ảnh đã đồng bộ. Máy chủ không nhận khóa giải mã của các payload này.
 
 ### Vòng đời của một hồ sơ
 
@@ -70,7 +70,8 @@ Contract còn ép thứ tự: sự kiện số 2 chỉ neo được sau sự ki�
 | Dữ liệu | Nơi lưu | Có lên blockchain không |
 | --- | --- | --- |
 | Tên, hãng, model, giá, nơi bán, ghi chú | Trình duyệt của bạn | Không |
-| Tệp hóa đơn, phiếu bảo hành | Chỉ lưu tên, dung lượng và dấu vân tay SHA-256, tệp gốc không được tải lên | Không |
+| Tệp đính kèm không phải ảnh (ví dụ PDF) | Chỉ lưu tên, dung lượng, MIME type và SHA-256; nội dung tệp gốc không được tải lên | Không |
+| Ảnh thiết bị và ảnh hóa đơn | IndexedDB trên thiết bị; có thể đồng bộ lên máy chủ dưới dạng mã hóa khi mở khóa backup | Không |
 | Muối riêng tư | Trình duyệt của bạn | Không |
 | Bản mã passport của liên kết rút gọn | Máy chủ liên kết rút gọn, đã mã hóa, không có khóa giải mã | Không |
 | Dấu vân tay sự kiện | Trình duyệt và Arc | Có |
@@ -94,16 +95,23 @@ Mỗi trường dữ liệu được băm cùng một muối ngẫu nhiên riên
 
 ### Liên kết passport
 
-- Liên kết chia sẻ là **liên kết rút gọn** dạng `/p/mã#khóa`. Passport được mã hóa ngay trong trình duyệt (AES-GCM), chỉ bản mã được gửi lên máy chủ. Khóa giải mã nằm sau dấu `#` nên không bao giờ tới máy chủ, máy chủ không đọc được nội dung.
+- Với **liên kết rút gọn** dạng `/p/mã#khóa`, passport được mã hóa trong trình duyệt bằng AES-GCM. Máy chủ chỉ nhận bản mã; khóa giải mã nằm sau dấu `#` nên không được gửi trong HTTP request.
 - Passport chứa các trường bạn **chọn hiện**, kèm muối của các trường đó để người xem kiểm tra được. Trường bị ẩn chỉ xuất hiện dưới dạng dấu vân tay, không thể đọc ngược.
 - Người xem thấy ngay các trường cần thiết. Các trường phụ và thông tin xác minh nằm trong cửa sổ **Chi tiết**, chỉ hiện khi bấm vào.
-- Nếu dịch vụ liên kết rút gọn không dùng được, ứng dụng tạo liên kết đầy đủ chứa toàn bộ dữ liệu sau dấu `#`. Liên kết này vẫn dùng được nhưng dài.
+- Nếu dịch vụ liên kết rút gọn không dùng được, ứng dụng tạo **liên kết đầy đủ**: payload passport được nén và encode Base64URL sau dấu `#`, không được mã hóa. Ai có toàn bộ liên kết đều có thể mở các trường bạn đã chọn hiện; hãy chia sẻ cẩn thận.
 - Ai có liên kết là xem được các trường đã hiện. Hãy gửi cho người bạn tin tưởng. Mặc định các trường nhạy cảm (đuôi serial, nơi bán, giá, tên tài liệu, chi phí sửa, điều khoản, lý do) được ẩn sẵn.
 - Mất phần sau dấu `#` thì không mở được liên kết rút gọn. Hãy sao chép nguyên cả liên kết.
 
+### Sao lưu mã hóa
+
+- Backup được mã hóa trong trình duyệt bằng AES-256-GCM. Khóa được sinh từ mật khẩu sao lưu qua PBKDF2-SHA-256 với 600.000 vòng; mật khẩu và khóa không được gửi lên máy chủ.
+- Máy chủ lưu bản ciphertext gắn với địa chỉ ví. Mỗi ví chỉ đọc/ghi được backup sau khi chứng minh quyền kiểm soát địa chỉ: ví EVM ký thông điệp, ví Google xác thực qua Circle.
+- Khôi phục có chế độ Gộp hoặc Thay thế. Ứng dụng chặn tự động ghi lên backup hiện có cho đến khi bạn khôi phục hoặc chủ động chọn ghi đè.
+- Ảnh được mã hóa bằng khóa backup rồi đồng bộ riêng qua media endpoint. Giới hạn hiện tại: tối đa 300 ảnh và 50 MB mỗi ví; mỗi ảnh tối đa 700 KB sau xử lý/mã hóa. Nếu quên mật khẩu, không thể giải mã backup hoặc ảnh đã đồng bộ.
+
 ### Giới hạn bạn cần biết
 
-- **Dữ liệu chỉ ở một trình duyệt.** Xóa dữ liệu trình duyệt hoặc đổi máy sẽ mất hồ sơ cục bộ. Hãy **xuất JSON** để sao lưu. Chỉ có dấu vân tay trên Arc là còn mãi, nhưng không đủ để dựng lại nội dung.
+- **Dữ liệu gốc ưu tiên lưu cục bộ.** Xóa dữ liệu trình duyệt hoặc đổi máy có thể làm mất hồ sơ trên máy đó. Hãy bật Sao lưu mã hóa trong Cài đặt hoặc xuất JSON. Dấu vân tay trên Arc không đủ để dựng lại nội dung.
 - **Metadata công khai.** Ai cũng thấy được ví nào neo, vào lúc nào và số lượng sự kiện của một sản phẩm, dù không thấy nội dung.
 - **Tranh giành mã sản phẩm.** Trong lúc giao dịch neo đầu tiên đang chờ, một người quan sát mạng về lý thuyết có thể gửi vội một giao dịch dùng cùng mã sản phẩm để giành quyền kiểm soát. Rủi ro này thấp vì mã sản phẩm là số ngẫu nhiên chưa lộ trước khi neo, nhưng chưa có cơ chế chống hoàn toàn.
 - **Không xác thực tài liệu.** Tệp đính kèm chỉ được băm, không được kiểm tra là thật.
@@ -125,7 +133,7 @@ Mỗi trường dữ liệu được băm cùng một muối ngẫu nhiên riên
 1. Vào **Sản phẩm của tôi** hoặc **Tổng quan**, bấm **Thêm sản phẩm**.
 2. Điền tên (bắt buộc), danh mục, hãng, model, phiên bản.
 3. Chỉ nhập **vài ký tự cuối** của số serial, đừng nhập serial hay IMEI đầy đủ.
-4. Điền mục Mua hàng và đính kèm hóa đơn nếu có (chỉ lưu tên, dung lượng và dấu vân tay).
+4. Điền mục Mua hàng và đính kèm hóa đơn nếu có. Với tệp không phải ảnh, ứng dụng chỉ lưu metadata và dấu vân tay; ảnh đi theo cơ chế lưu cục bộ và đồng bộ mã hóa riêng.
 5. Điền mục Bảo hành. Nhập số tháng và ngày bắt đầu, ngày kết thúc sẽ tự tính.
 6. Bấm **Tạo hồ sơ**. Có thể bấm **Tải sản phẩm mẫu** để thử nhanh.
 
@@ -187,6 +195,23 @@ Vào **Cài đặt**:
 - **Đặt lại dữ liệu demo:** xóa mọi hồ sơ và nhật ký hoạt động lưu trong trình duyệt cho ví này. Dữ liệu đã neo trên Arc không xóa được.
 - Xem thông tin mạng và địa chỉ contract.
 
+### Hỏi AI
+
+Mở nút **Hỏi AI** ở góc dưới màn hình. Trợ lý chỉ hỗ trợ các nội dung thuộc OpenWarranty.
+
+- **Chế độ cục bộ:** nếu backend chưa cấu hình khóa mô hình, hướng dẫn có sẵn, tìm kiếm trong Docs và các phép tính trên hồ sơ được xử lý trong trình duyệt. Không có câu hỏi hoặc tóm tắt hồ sơ nào được gửi tới nhà cung cấp AI.
+- **Chế độ mô hình:** khi backend được cấu hình một hoặc nhiều provider, các câu hỏi cần giải thích Docs có thể được gửi cùng các đoạn tài liệu liên quan và tối đa sáu tin nhắn gần nhất để hỗ trợ câu hỏi tiếp nối.
+- **RAG và bộ lọc phạm vi:** trước khi gọi model, Ask AI tìm tối đa ba đoạn liên quan trong Docs tiếng Việt/Anh bằng tìm kiếm từ khóa có trọng số (TF-IDF-style). Câu hỏi phải có đủ từ khóa khớp với tính năng hoặc hướng dẫn OpenWarranty; chỉ nhắc chung các từ như Arc, wallet hay product không đủ.
+- Nếu không tìm được bằng chứng phù hợp, câu hỏi bị chặn ngay trên trình duyệt và không gửi tới AI provider. Backend cũng kiểm tra lại độ trùng khớp giữa câu hỏi và các đoạn Docs context trước khi chuyển tiếp. Các ví dụ bị chặn gồm thời tiết, giá Bitcoin/token, tin chính trị, farm airdrop, yêu cầu viết code chung và các câu hỏi đời sống không liên quan.
+- Đây là RAG theo từ khóa, chưa dùng embedding/vector database. Nếu câu hỏi đúng phạm vi nhưng bị chặn, hãy nêu tên thao tác cụ thể, ví dụ "khôi phục backup mã hóa" hoặc "vì sao sự kiện chưa neo".
+- **Chọn provider:** vào **Cài đặt → Nhà cung cấp Ask AI** để chuyển giữa Groq, Gemini, OpenRouter, Cloudflare Workers AI hoặc provider tùy chỉnh đã được cấu hình. Lựa chọn được lưu trong trình duyệt hiện tại. Chỉ những provider có credentials ở backend mới xuất hiện.
+- **Cấu hình một lần:** API key, endpoint và model luôn nằm ở server secrets. Chủ dự án thêm một hoặc nhiều provider vào file .env rồi chạy `bun run scripts/deploy-supabase.ts secrets`. Sau đó người dùng chuyển provider ngay trong Settings mà không cần deploy lại function.
+- **Dữ liệu cá nhân:** tùy chọn **Kèm tóm tắt hồ sơ** mặc định tắt. Khi bật, mô hình nhận bản tóm tắt gồm tên/loại thiết bị, trạng thái và ngày kết thúc bảo hành, số sự kiện, số lần neo và số lần sửa chữa. Tóm tắt không gồm serial, giá mua, nơi bán hay nội dung tệp đính kèm.
+- Các câu hỏi hồ sơ được ứng dụng nhận diện và trả lời trực tiếp sẽ được xử lý cục bộ. Ask AI không thể ký giao dịch, vận hành ví hoặc tự đọc toàn bộ dữ liệu trong trình duyệt.
+- Backend OpenWarranty không lưu nội dung câu hỏi/câu trả lời. Khi dùng chế độ mô hình, nhà cung cấp AI được cấu hình vẫn xử lý yêu cầu theo chính sách dữ liệu của họ. Ứng dụng không tự đính kèm seed phrase, private key hoặc mật khẩu sao lưu, nhưng nội dung bạn tự nhập vào câu hỏi sẽ được gửi tới nhà cung cấp AI trong chế độ mô hình. Không dán seed phrase, private key, mật khẩu sao lưu hoặc thông tin nhạy cảm.
+
+Các biến cấu hình server-side gồm: GROQ_API_KEY/GROQ_MODEL; GEMINI_API_KEY/GEMINI_MODEL; OPENROUTER_API_KEY/OPENROUTER_MODEL; CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID/CLOUDFLARE_MODEL; hoặc AI_API_KEY/AI_BASE_URL/AI_MODEL cho endpoint tùy chỉnh. AI_DEFAULT_PROVIDER đặt provider mặc định ban đầu (groq, gemini, openrouter, cloudflare hoặc custom); lựa chọn của người dùng trong Settings sẽ ghi đè mặc định đó trên trình duyệt của họ. Không đặt các khóa này với tiền tố VITE_.
+
 ### Xử lý sự cố
 
 | Tình huống | Cách xử lý |
@@ -197,7 +222,7 @@ Vào **Cài đặt**:
 | Báo sản phẩm đã được neo bởi ví khác | Chuyển lại ví đã neo sản phẩm đó |
 | Sự kiện kẹt ở "Đang chờ xác nhận" | Mở lại trang, ứng dụng tự kiểm tra lại giao dịch |
 | Xác minh báo "Không khớp" | Hồ sơ khác với nội dung đã neo, kiểm tra xem dữ liệu có bị thay đổi sau khi neo |
-| Mất hồ sơ sau khi đổi máy | Nhập lại từ bản xuất JSON, dữ liệu cục bộ không tự đồng bộ giữa các máy |
+| Mất hồ sơ sau khi đổi máy | Đăng nhập cùng ví, mở khóa và khôi phục Sao lưu mã hóa; hoặc nhập bản xuất JSON. Nếu chưa bật backup, dữ liệu cục bộ không tự đồng bộ giữa các máy |
 
 ## 5. Thông tin kỹ thuật
 

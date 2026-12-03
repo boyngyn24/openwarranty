@@ -39,8 +39,22 @@ async function secrets() {
     ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS,
     REGISTRY_ADDRESS: process.env.VITE_REGISTRY_ADDRESS,
   }
-  // optional: the Ask AI model route stays off until a key is set
-  const optional: Record<string, string | undefined> = { AI_API_KEY: process.env.AI_API_KEY, GROQ_API_KEY: process.env.GROQ_API_KEY, GROQ_MODEL: process.env.GROQ_MODEL, AI_BASE_URL: process.env.AI_BASE_URL, AI_MODEL: process.env.AI_MODEL }
+  // Optional Ask AI provider credentials and routing preferences. Values remain server-side.
+  const optional: Record<string, string | undefined> = {
+    AI_DEFAULT_PROVIDER: process.env.AI_DEFAULT_PROVIDER,
+    AI_API_KEY: process.env.AI_API_KEY,
+    AI_BASE_URL: process.env.AI_BASE_URL,
+    AI_MODEL: process.env.AI_MODEL,
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    GROQ_MODEL: process.env.GROQ_MODEL,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    GEMINI_MODEL: process.env.GEMINI_MODEL,
+    OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+    OPENROUTER_MODEL: process.env.OPENROUTER_MODEL,
+    CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN,
+    CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
+    CLOUDFLARE_MODEL: process.env.CLOUDFLARE_MODEL,
+  }
   const body = Object.entries({ ...wanted, ...optional })
     .filter(([, v]) => Boolean(v))
     .map(([name, value]) => ({ name, value }))

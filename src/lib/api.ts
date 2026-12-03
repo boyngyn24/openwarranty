@@ -1,5 +1,5 @@
 /**
- * Base URL of the backend (share links, Google sign-in, backups).
+ * Base URL of the backend (share links, Circle sign-in, backups, encrypted media and Ask AI).
  * Locally Vite proxies /api to the dev server. In production set VITE_API_BASE to the Supabase Edge Function,
  * for example https://<project>.supabase.co/functions/v1/api
  */

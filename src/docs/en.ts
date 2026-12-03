@@ -44,7 +44,7 @@ export const docsEn: DocSection[] = [
           ['Arc Testnet', 'The blockchain network. Gas is paid in test USDC'],
         ],
       },
-      { type: 'p', text: 'No server stores your records in readable form. The server only holds two kinds of encrypted data: the passport behind a short share link, and your records backup if you turn it on (see Security).' },
+      { type: 'p', text: 'The backend does not store your records in readable form. When the related features are enabled, it stores only encrypted payloads: short-link passports, optional record backups and synced photos. Decryption keys are not sent to the server.' },
       { type: 'h3', text: 'Life of a record' },
       {
         type: 'ol',
@@ -121,10 +121,10 @@ export const docsEn: DocSection[] = [
       {
         type: 'ul',
         items: [
-          'A share link is a short link like /p/id#key. The passport is encrypted in your browser (AES-GCM) and only the ciphertext is uploaded. The key sits after the #, which is never sent to a server, so the server cannot read the content.',
+          'For a short link like /p/id#key, the passport is encrypted in your browser with AES-GCM. Only ciphertext is uploaded; the decryption key is after the # and is not sent in the HTTP request.',
           'The passport holds the fields you chose to reveal, plus the salts of those fields so a viewer can verify them. Hidden fields appear only as fingerprints that cannot be reversed.',
           'Viewers see the essential fields right on the page. Secondary fields and verification details sit in a Details window that opens on click.',
-          'If the short-link service is unavailable, the app creates a full link that carries all the data after the #. It still works but is long.',
+          'If the short-link service is unavailable, the app creates a full link: the passport payload is compressed and Base64URL-encoded after the #, not encrypted. Anyone with the complete link can open the fields you chose to reveal, so share it carefully.',
           'Anyone with the link can read the revealed fields, so share it only with people you trust. Sensitive fields (serial suffix, seller, price, document names, repair cost, terms, reasons) are hidden by default.',
           'A short link does not open without the part after the #, so copy the whole link. Short links expire after 180 days.',
         ],
@@ -250,6 +250,55 @@ export const docsEn: DocSection[] = [
           'Reset demo data: deletes every record and activity entry stored in this browser for this wallet. Data already anchored on Arc cannot be deleted.',
         ],
       },
+    ],
+  },
+  {
+    id: 'ask-ai',
+    title: 'Ask AI',
+    blocks: [
+      {
+        type: 'p',
+        text: 'Open the Ask AI button at the bottom of the screen. The assistant is limited to OpenWarranty questions, such as adding a device, anchoring events, verifying a passport or backing up data.',
+      },
+      { type: 'h3', text: 'Choose a provider' },
+      {
+        type: 'ul',
+        items: [
+          'Open Settings > Ask AI provider to choose Groq, Google Gemini, OpenRouter, Cloudflare Workers AI or a configured custom OpenAI-compatible provider. The list only shows providers whose credentials are configured on the backend; your choice is saved in this browser.',
+          'API keys, endpoints and model names are controlled by the server. Users do not need to enter an API key in Settings. The project owner adds provider credentials as server secrets once; after that, users can switch providers in Settings without redeploying the function.',
+          'Free quotas depend on the service and model. OpenRouter free models have per-minute and daily limits; Cloudflare Workers AI includes 10,000 free Neurons per day; Gemini has a limited free tier depending on model and region. Check the live pricing pages before relying on a provider for ongoing use.',
+          'Privacy note: Google may use content sent through the Gemini free tier to improve its products. Data handling and retention policies differ by provider.',
+        ],
+      },
+      { type: 'h3', text: 'RAG and DApp scope gate' },
+      {
+        type: 'ul',
+        items: [
+          'Before calling a model, Ask AI retrieves up to three relevant passages from the bilingual OpenWarranty Docs using weighted keyword retrieval (TF-IDF-style scoring). Only those passages are sent as product context.',
+          'A question must match enough terms from real DApp features or workflows. Merely mentioning generic words such as Arc, wallet or product is not enough to pass the scope gate.',
+          'When relevant evidence is not found, Ask AI refuses in the browser and does not send the question to an AI provider. The backend independently checks overlap between the question and the supplied Docs context before proxying a request. Examples that are blocked include weather, Bitcoin/token prices, political news, airdrop farming, general coding requests and unrelated everyday questions.',
+          'This is keyword-based RAG, not an embedding/vector database. If a valid DApp question is blocked, rephrase it with the exact feature or action, such as "restore an encrypted backup" or "why is an event not anchored?".',
+        ],
+      },
+      { type: 'h3', text: 'Two answer modes' },
+      {
+        type: 'ul',
+        items: [
+          'Without an AI model configured, questions are handled in your browser using built-in how-to answers, the bilingual docs and calculations over your local records. No question or record summary is sent to an AI provider.',
+          'When a model is configured on the backend, documentation questions may send your question, relevant Docs passages and up to six recent chat messages to the configured AI provider so follow-up questions have context. Answers link to the Docs sections used as sources.',
+          'Supported questions about your device counts, warranties, repairs or anchoring status are answered from browser data where possible, without sending the records to the model.',
+        ],
+      },
+      { type: 'h3', text: 'Sharing record data with the model' },
+      {
+        type: 'ul',
+        items: [
+          'Include a summary of my records is off by default. Only when you enable it does the app send a summary containing device names, categories, warranty status/end dates and event, confirmed-anchor and repair counts.',
+          'The summary does not include serial numbers, purchase prices, sellers, attachment contents, wallet keys or backup passphrases in the summary. Do not type secrets into the question itself, because chat text is sent to the AI provider in model mode.',
+          'OpenWarranty does not store question or answer content in its backend. Requests are still processed by the AI provider you configure and are subject to that provider\'s data policy. Do not enter seed phrases, private keys, passwords or sensitive information.',
+        ],
+      },
+      { type: 'note', text: 'Ask AI cannot operate your wallet, submit transactions or independently read all data on your device. It only uses your question, Docs context and the summary you explicitly choose to share.' },
     ],
   },
   {

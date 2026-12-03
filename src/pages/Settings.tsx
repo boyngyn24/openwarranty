@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Download, ExternalLink, Trash2 } from 'lucide-react'
 import { useT } from '@/i18n'
@@ -11,13 +11,35 @@ import { lockBackup } from '@/lib/backupState'
 import { buildExport, downloadJson } from '@/lib/export'
 import { useRecords } from '@/lib/useRecords'
 import { buildAddressExplorerUrl, requireChain } from '@/onchain-facts'
+import { getPreferredAiProvider, loadAiConfig, setPreferredAiProvider, type AiProviderOption } from '@/lib/ask/remote'
 
 export default function Settings() {
   const { t, lang, setLang } = useT()
   const { address, products, reset, log } = useRecords()
   const [secrets, setSecrets] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [aiProviders, setAiProviders] = useState<AiProviderOption[]>([])
+  const [aiProvider, setAiProvider] = useState('')
+  const [aiConfigLoaded, setAiConfigLoaded] = useState(false)
   const chain = requireChain(ARC_CHAIN_ID)
+
+  useEffect(() => {
+    let active = true
+    void loadAiConfig().then((config) => {
+      if (!active) return
+      setAiProviders(config.providers)
+      const saved = getPreferredAiProvider()
+      const selected = config.providers.some((p) => p.id === saved) ? saved : config.defaultProvider ?? config.providers[0]?.id ?? ''
+      setAiProvider(selected)
+      if (selected) setPreferredAiProvider(selected)
+      setAiConfigLoaded(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const selectedAiProvider = aiProviders.find((p) => p.id === aiProvider)
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -32,6 +54,40 @@ export default function Settings() {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="card space-y-3 p-5">
+        <div>
+          <h2 className="font-display text-lg font-semibold">{t('setAiProvider')}</h2>
+          <p className="mt-1 text-sm text-ink-soft">{t('setAiProviderHelp')}</p>
+        </div>
+        {aiProviders.length > 0 ? (
+          <>
+            <label htmlFor="ask-ai-provider" className="text-sm font-medium text-ink">{t('setAiProviderLabel')}</label>
+            <select
+              id="ask-ai-provider"
+              className="input w-full"
+              value={aiProvider}
+              onChange={(e) => {
+                setAiProvider(e.target.value)
+                setPreferredAiProvider(e.target.value)
+                toast.success(t('setAiProviderSaved'))
+              }}
+            >
+              {aiProviders.map((provider) => (
+                <option key={provider.id} value={provider.id}>{provider.label}</option>
+              ))}
+            </select>
+            {selectedAiProvider && (
+              <p className="text-xs text-ink-mute">
+                {t('setAiProviderModel')}: <span className="font-mono">{selectedAiProvider.model}</span>
+              </p>
+            )}
+            <p className="text-xs text-ink-mute">{t('setAiProviderPrivacy')}</p>
+          </>
+        ) : (
+          <p className="text-sm text-ink-mute">{aiConfigLoaded ? t('setAiProviderNone') : t('loading')}</p>
+        )}
       </section>
 
       <section className="card space-y-3 p-5">

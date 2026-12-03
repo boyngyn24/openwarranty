@@ -3,7 +3,7 @@ import { warrantyStatus } from '@/lib/warranty'
 import en from '@/i18n/en'
 import vi from '@/i18n/vi'
 import type { ChainStats } from '@/lib/chainStats'
-import { normalize, search, type Chunk } from './corpus'
+import { isClearlyExternal, normalize, retrieve, type Chunk } from './corpus'
 import { nextSteps } from './nextSteps'
 import { findHowTo, type Action } from './playbook'
 
@@ -13,6 +13,8 @@ export interface Answer {
   sources: { section: string; title: string }[]
   /** the answer came from the user's own records */
   fromRecords?: boolean
+  /** the answer came from a deterministic in-app how-to entry */
+  fromPlaybook?: boolean
   /** the question has nothing to do with the app; no model is asked */
   offTopic?: boolean
   /** buttons that take the user to the page the answer talks about */
@@ -48,7 +50,7 @@ const T = {
     failedRow: (name: string, type: string, why: string) => `${name}, ${type}${why ? `: ${why}` : ''}`,
     failedHelp:
       'Common causes: the wallet is not the one that anchored this product first, an earlier event is not on the chain yet (anchor them in order), an EVM wallet has no test USDC for fees, or the network dropped. Open the product, go to the Timeline tab and press Anchor on Arc again; events already on the chain are recognised automatically.',
-    scope: 'I only help with OpenWarranty: your devices and warranties, anchoring and verifying events, passports, backups and the public numbers on Arc. Try: "Which warranties expire soon?"',
+    scope: 'I only support the OpenWarranty DApp: device records, warranties, repairs, Arc anchoring and verification, passports, backups and app settings. Unrelated questions are blocked before they reach an AI provider. Try: "How do I restore an encrypted backup?"',
   },
   vi: {
     none: 'Bạn chưa có sản phẩm nào. Hãy thêm một sản phẩm ở trang Tổng quan, rồi tôi sẽ trả lời được về bảo hành của bạn.',
@@ -75,7 +77,7 @@ const T = {
     failedRow: (name: string, type: string, why: string) => `${name}, ${type}${why ? `: ${why}` : ''}`,
     failedHelp:
       'Nguyên nhân thường gặp: ví không phải ví đã neo sản phẩm này đầu tiên, sự kiện trước chưa có trên chuỗi (hãy neo theo thứ tự), ví EVM hết USDC testnet để trả phí, hoặc mạng bị gián đoạn. Mở sản phẩm, vào tab Dòng thời gian và bấm Neo lên Arc lại; sự kiện đã có trên chuỗi sẽ được tự nhận.',
-    scope: 'Tôi chỉ hỗ trợ về OpenWarranty: thiết bị và bảo hành của bạn, neo và xác minh sự kiện, passport, sao lưu và số liệu công khai trên Arc. Thử hỏi: "Bảo hành nào sắp hết hạn?"',
+    scope: 'Tôi chỉ hỗ trợ DApp OpenWarranty: hồ sơ thiết bị, bảo hành, sửa chữa, neo và xác minh trên Arc, passport, sao lưu và cài đặt ứng dụng. Câu hỏi ngoài phạm vi sẽ bị chặn trước khi gửi tới nhà cung cấp AI. Thử hỏi: "Cách khôi phục backup mã hóa?"',
   },
 } as const
 
@@ -93,14 +95,14 @@ function recordsAnswer(question: string, lang: Lang, products: Product[], now: n
   const q = normalize(question)
   const t = T[lang]
   const live = products.filter((p) => !p.archived)
-  const asksData = has(q, ['toi co', 'cua toi', 'my ', 'i have', 'do i', 'how many', 'bao nhieu', 'nao sap', 'which ', 'list'])
+  const asksData = has(q, ['toi co', 'cua toi', 'my ', 'i have', 'do i', 'nao sap', 'which ', 'list'])
   const wExpiring = has(q, ['sap het', 'het han', 'het bao hanh', 'expir', 'due soon', 'running out', 'ending'])
   const wUnanchored = has(q, ['chua neo', 'not anchored', 'unanchored', 'anchored yet', 'cho neo'])
   const wRepairs = has(q, ['sua chua', 'repair'])
-  const wSummary = has(q, ['tom tat', 'summary', 'tong quan', 'overview', 'status'])
-  const wCount = has(q, ['bao nhieu', 'how many']) && has(q, ['thiet bi', 'san pham', 'device', 'product'])
+  const wSummary = has(q, ['tom tat', 'summary', 'tong quan', 'overview', 'status', 'trang thai'])
+  const wCount = has(q, ['bao nhieu', 'how many']) && has(q, ['thiet bi', 'san pham', 'device', 'product']) && asksData
   const wNext = has(q, ['tiep theo', 'next']) && wExpiring
-  if (!(wExpiring || wUnanchored || wRepairs || wSummary || wCount) || !(asksData || wSummary || wNext)) return null
+  if (!(wExpiring || wUnanchored || wRepairs || wSummary || wCount) || !asksData) return null
   if (live.length === 0) return { text: t.none, sources: [], fromRecords: true }
 
   const statuses = live.map((p) => ({ p, s: warrantyStatus(p, now) }))
@@ -141,7 +143,7 @@ function chainAnswer(question: string, lang: Lang, products: Product[], chain: C
   const t = T[lang]
   const onArc = has(q, ['arc', 'registry', 'tren chuoi', 'on-chain', 'on chain', 'blockchain', 'contract', 'toan mang', 'network'])
   const wHow = has(q, ['bao nhieu', 'how many', 'tong', 'total', 'so luong', 'count', 'cac vi', 'wallets'])
-  if (onArc && wHow && !has(q, ['cua toi', 'my '])) return { text: chain ? t.chain(chain) : t.chainNone, sources: [] }
+  if (onArc && wHow && !has(q, ['cua toi', 'my '])) return { text: chain ? t.chain(chain) : t.chainNone, sources: [], fromRecords: true }
 
   const wFail = has(q, ['that bai', 'failed', 'fail', 'khong neo duoc', 'loi neo', 'neo loi', 'sao neo', 'why']) && has(q, ['neo', 'anchor'])
   if (!wFail) return null
@@ -156,37 +158,50 @@ function chainAnswer(question: string, lang: Lang, products: Product[], chain: C
   return { text: `${list}\n\n${t.failedHelp}`, sources: [], fromRecords: true, actions }
 }
 
-/** Words that tie a question to this app. Anything without one is outside what the assistant is for. */
-const TOPIC = [
-  'openwarranty', 'warrant', 'bao hanh', 'thiet bi', 'device', 'san pham', 'product', 'neo', 'anchor', 'arc', 'passport', 'xac minh', 'verif',
-  'sao luu', 'backup', 'wallet', 'dang nhap', 'sign in', 'sign-in', 'login', 'google', 'hoa don', 'receipt', 'sua chua', 'repair', 'timeline',
-  'dong thoi gian', 'chia se', 'share', 'van tay', 'fingerprint', 'registry', 'contract', 'commitment', 'gas', 'usdc', 'mat khau', 'passphrase',
-  'anh ', 'photo', 'ghi nhan', 'record', 'nhac', 'reminder', 'export', 'xuat', 'reset', 'flowchart', 'so do', 'tai lieu', 'docs', 'serial',
-  'ownership', 'quyen so huu', 'testnet', 'event', 'su kien', 'tai khoan', 'account', 'ket noi', 'connect',
-]
-const onTopic = (question: string) => has(normalize(question), TOPIC)
-
-/** The answer without any server: the user's records and the public registry numbers first, then the docs. */
+/**
+ * Answer in priority order: the user's own records, the app's explicit next-step shortcut,
+ * then RAG over the bilingual Docs corpus. No model is called unless retrieval finds relevant DApp evidence.
+ */
 export function answerLocal(question: string, lang: Lang, products: Product[], now: number, chain: ChainStats | null = null): Answer {
   const qn = normalize(question)
+
+  // Reject clear external topics before local record shortcuts, so an unrelated mixed prompt cannot bypass RAG.
+  if (isClearlyExternal(question)) return { text: T[lang].scope, sources: [], offTopic: true }
+
+  // Structured questions about the user's own records stay local and never go to a model.
+  const mine = recordsAnswer(question, lang, products, now)
+  if (mine) return mine
+
+  // Registry totals and failed-anchor diagnostics are fixed DApp data, so they do not need an LLM or Docs retrieval.
+  const publicAnswer = chainAnswer(question, lang, products, chain)
+  if (publicAnswer) return publicAnswer
+
+  // This exact prompt is a built-in OpenWarranty suggestion, not a general-purpose next-step request.
   const wantsNext =
-    has(qn, ['tiep theo', 'lam gi', 'nen lam', 'goi y', 'bat dau', 'viec can lam', 'what should i do', 'next step', 'what next', 'get started', 'suggest', 'to do', 'todo', 'to-do']) &&
-    !has(qn, ['bao hanh', 'warrant', 'expir', 'het han'])
+    has(qn, ['what should i do next in openwarranty', 'trong openwarranty toi nen lam gi tiep theo'])
   if (wantsNext) {
     const n = nextSteps(products, lang, now)
     return { text: n.text, sources: [], fromRecords: true, actions: n.actions }
   }
-  const mine = recordsAnswer(question, lang, products, now) ?? chainAnswer(question, lang, products, chain)
-  if (mine) return mine
+
+  // Retrieval is the scope gate. Generic keyword mentions such as "Arc", "wallet" or "product"
+  // do not pass unless multiple query terms are supported by actual OpenWarranty Docs passages.
+  const retrieval = retrieve(question, lang, 3)
+  if (!retrieval.inScope) return { text: T[lang].scope, sources: [], offTopic: true }
+
+  // A matched playbook answer is deterministic and remains on-device.
   const how = findHowTo(question, lang)
-  if (how) return { text: [how.title, ...how.steps.map((s, i) => `${i + 1}. ${s}`)].join('\n'), sources: [], actions: how.actions }
-  if (!onTopic(question)) return { text: T[lang].scope, sources: [], offTopic: true }
-  const hits = search(question, lang, 2)
+  if (how) return { text: [how.title, ...how.steps.map((s, i) => `${i + 1}. ${s}`)].join('\n'), sources: [], actions: how.actions, fromPlaybook: true }
+
+  const hits = retrieval.chunks
   if (hits.length === 0) return { text: T[lang].scope, sources: [], offTopic: true }
   const text = hits
-    .map((c) => (c.text.length > 420 ? `${c.text.slice(0, 420).replace(/\s+\S*$/, '')}…` : c.text))
+    .map((chunk) => (chunk.text.length > 420 ? `${chunk.text.slice(0, 420).replace(/\s+\S*$/, '')}…` : chunk.text))
     .join('\n\n')
-  return { text: `${T[lang].docs}\n${text}`, sources: hits.map((h) => ({ section: h.section, title: h.title })) }
+  return {
+    text: `${T[lang].docs}\n${text}`,
+    sources: hits.map((hit) => ({ section: hit.section, title: hit.title })),
+  }
 }
 
 export type { Chunk }

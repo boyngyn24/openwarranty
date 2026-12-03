@@ -1,81 +1,136 @@
 # OpenWarranty
 
-A personal warranty manager for electronics. Keep purchase details, receipts, warranty dates, repairs and a lifecycle timeline for each device, then anchor a fingerprint of important events on Arc Testnet so anyone can check a record was not altered afterwards. Interface in Vietnamese and English.
+OpenWarranty is a bilingual (Vietnamese/English) personal warranty manager for electronic devices. Keep purchase details, warranty information, receipts, photos and repair history in one product record. Important lifecycle events can be anchored to **Arc Testnet** so anyone can later check whether the record fingerprint has changed.
 
-Built with [Arc Studio](https://studio.arc.io)
+Built with [Arc Studio](https://studio.arc.io).
 
-
-The Overview is public: before signing in it shows live numbers read from the registry on Arc Testnet (events anchored, products, wallets, anchors per day, recent anchors) and lets anyone check a passport link.
+The public Overview is available before sign-in. It reads registry statistics from Arc Testnet and lets visitors open and verify a shared product passport.
 
 ## Features
 
-- Register smartphones, tablets, laptops, cameras, smartwatches, wearables, audio devices, consoles and accessories
-- Purchase details, receipt files, warranty dates and expiry status
-- Real photos of each device (first photo is the cover) and of receipts. They stay on the device, and sync encrypted to the server when the backup is unlocked
-- Optional cover photo on a shared passport
-- Reminders and a warranty alerts view
-- Analysis page: record journey funnel, records per device by cohort, activity retention heatmap and CSV export
-- Dark and light themes, quick search (Ctrl or Cmd + K), and smooth page, chart and button motion that respects reduced-motion settings
-- Repair history and a lifecycle timeline where edits add new events instead of overwriting old ones
-- Evidence labels: user reported, document supported (issuer verified is reserved for later)
-- Anchor events on Arc Testnet from your own wallet and verify them against the chain
-- Short, read-only passport links that reveal only the fields you choose. Viewers see the key fields and open a Details window for the rest
-- A workspace with a sidebar: overview, products, warranty calendar, repair history, shared passports, Arc verification
-- Optional encrypted backup of your records (passphrase you choose, stored encrypted per wallet), with merge or replace restore
-- Two ways to sign in: Google (Circle creates a wallet for you, network fees sponsored, approve with a PIN) or any EVM wallet
-- A Docs tab explaining the app, its security model and how to use it
-- A Flowchart tab with three diagram views (workflow, sequence, lifecycle), dark and light themes, a Live mode that plays the app process step by step with a 0 to 100% progress bar, a detail panel for each step, zoom, and a presentation view, and an activity timeline of everything you do (also shown per product)
-- JSON data export and a reset for demo data
+- Register smartphones, tablets, laptops, cameras, smartwatches, wearables, audio devices, consoles and accessories.
+- Track purchase details, warranty dates, expiry status, reminders and repair history.
+- Keep a lifecycle timeline. Corrections and warranty updates append a new event instead of overwriting the previous event.
+- Attach document metadata and SHA-256 fingerprints. Image files are processed into local photos; the first photo is used as the product cover.
+- Anchor events from an EVM wallet or a Circle-managed Google wallet, then verify the recorded fingerprints against Arc.
+- Create read-only passport links and choose which fields a viewer can see. Viewers do not need a wallet.
+- Use optional encrypted backups with merge or replace restore. Photos can sync as encrypted media when the backup is unlocked.
+- Review warranty alerts, activity history, analytics, CSV exports and the interactive workflow/sequence/lifecycle diagrams.
+- Use the optional Ask AI assistant for OpenWarranty help in Vietnamese or English.
+- Switch between light and dark themes, search quickly with Ctrl/Cmd + K, and export local records as JSON.
 
-Arc Testnet only. No mainnet configuration, no ownership transfer in this version.
+**Network scope:** Arc Testnet only (Chain ID 5042002). This version does not support mainnet, ownership transfer, issuer attestations, payments, tokens or NFTs.
+
+## How Ask AI works
+
+Ask AI is an OpenWarranty assistant, not a general-purpose chatbot.
+
+- **Local mode:** When no model key is configured, built-in how-to answers, documentation search and supported record queries run in the browser. Questions and record summaries are not sent to an AI provider.
+- **Model mode:** When at least one provider is configured on the backend, documentation questions can be sent to the selected provider with relevant Docs passages and up to six recent chat messages for follow-up context.
+- **RAG scope gate:** Before a model request, Ask AI retrieves up to three relevant passages from the bilingual OpenWarranty Docs using weighted keyword search (TF-IDF-style scoring). Questions need sufficient evidence from DApp features/workflows; generic mentions of Arc, wallets or products alone are not enough. If retrieval fails, the browser refuses the question without contacting an AI provider, and the backend independently checks question/context overlap.
+- This first RAG version uses lexical retrieval rather than embeddings or a vector database. Rephrase a valid question with the exact OpenWarranty action or feature when needed. Weather, Bitcoin/token prices, political news, airdrop farming, general coding and unrelated everyday questions are outside the assistant's scope.
+- **Provider selector:** Open Settings → Ask AI provider to switch between configured Groq, Gemini, OpenRouter, Cloudflare Workers AI or a custom OpenAI-compatible endpoint. The selection is saved in the current browser. The selector only lists server-configured providers; API keys never enter the browser. Configure each provider secret once, then switch in Settings without redeploying the function.
+- **Record privacy:** Personal-record questions that the app can answer directly are handled locally. The optional “Include a summary of my records” checkbox is off by default. When enabled, the model receives a limited summary containing device names/categories, warranty status/end dates and event/anchor/repair counts—not serials, prices, sellers or attachment contents.
+- **No wallet access:** Ask AI cannot sign transactions, access private keys or independently inspect all browser data. The app does not automatically attach wallet keys or backup passphrases. However, text you type into Ask AI is sent in model mode, so never paste secrets into the chat.
+
+OpenWarranty does not persist Ask AI questions or answers in its backend. In model mode, the configured AI provider still processes the request under its own data policy. Do not enter seed phrases, private keys, passwords or other sensitive information.
+
+## Data storage and privacy
+
+- **Product records and activity:** Stored in the browser per wallet address (localStorage).
+- **Photos:** Resized copies are stored in browser IndexedDB. When encrypted backup is unlocked, photos can be encrypted with the backup key and synced to the backend for restore on another device.
+- **Other attachments:** The app keeps the file name, size, MIME type and SHA-256 fingerprint; original non-image files are not uploaded.
+- **Encrypted backup:** The backup payload is encrypted in the browser with AES-256-GCM. The server stores the ciphertext and wallet address, not the passphrase or decryption key.
+- **Short passport links:** The passport is encrypted in the browser; the server stores the ciphertext. The decryption key is in the URL fragment (#), which is not sent in HTTP requests.
+- **Passport cover photos:** When enabled, a cover is encrypted with a one-off key and stored as ciphertext. The decryption key is included in the passport payload. Short links encrypt that payload before upload; the full-link fallback only compresses/encodes the payload in the URL fragment, so anyone with the full link can open it.
+- **Arc registry:** Stores event fingerprints and public metadata such as opaque product/event identifiers, sequence/type, timestamp and anchoring wallet. It does not store names, serials, receipts or photo contents.
+
+The wallet controlling an on-chain record is the record controller; that does not prove legal ownership of the physical device. Testnet data may be reset, and the contract has not had an independent third-party security audit.
 
 ## Documentation
 
-See [docs/OpenWarranty.md](docs/OpenWarranty.md) for what the app is, how it works, how it protects your data and how to use it (Vietnamese).
+- [In-app Docs](https://openwarranty.vercel.app/) — bilingual product and usage documentation in the Docs section.
+- [docs/OpenWarranty.md](docs/OpenWarranty.md) — detailed Vietnamese product, privacy and technical guide.
 
 ## Tech stack
 
-React, Vite, TypeScript, Tailwind CSS, wagmi, viem, ConnectKit, Solidity (Foundry).
+React 18, Vite, TypeScript, Tailwind CSS, wagmi, viem, ConnectKit, Circle Wallet SDK, Solidity/Foundry, Supabase Edge Functions, Postgres and Supabase Storage.
 
 ## Development
 
-Prerequisites: [Bun](https://bun.sh), and [Foundry](https://book.getfoundry.sh) if you want to build the contract.
+Prerequisites: [Bun](https://bun.sh). Install [Foundry](https://book.getfoundry.sh) only if you need to build or test the Solidity contract.
 
-```bash
+~~~bash
 bun install
 bun run dev
-```
+~~~
 
-The backend (short share links, Google sign-in, encrypted backups) is one handler in `supabase/functions/_shared`. Locally run `bun run server` next to `bun run dev`; Vite proxies `/api` to it. In production it runs as the Supabase Edge Function `api`: set `VITE_API_BASE` to `https://<project>.supabase.co/functions/v1/api`. Without a backend the app falls back to long full share links.
+Run the local API in a second terminal:
 
-Deploy the backend with `bun run scripts/deploy-supabase.ts all` (migrations, secrets, function) and check it with `API_TEST_BASE=supabase bun run scripts/test-api.ts`.
+~~~bash
+bun run server
+~~~
 
-Other scripts: `bun run check` (lint and typecheck), `bun run contracts:build`, `bun run contracts:test`.
+The local API listens on port 3001; Vite proxies /api to it. Local data files are written under DATA_DIR (default ./data). In production, the same handler runs as the Supabase Edge Function api; set VITE_API_BASE to https://<project>.supabase.co/functions/v1/api.
+
+Without the backend, local record management and local Ask AI remain available, but server-backed features such as Google sign-in, encrypted backup/media sync and short links require the API. Passport sharing falls back to a full link when the short-link endpoint is unavailable.
+
+### Checks and contract scripts
+
+~~~bash
+bun run check
+bun run contracts:build
+bun run contracts:test
+~~~
+
+bun run check runs lint and TypeScript type-checking. To test the API integration against the deployed Supabase function:
+
+~~~bash
+API_TEST_BASE=supabase bun run scripts/test-api.ts
+~~~
+
+### Supabase deployment
+
+Create a .env file from .env.example, fill in the required project values and server secrets, then run:
+
+~~~bash
+bun run scripts/deploy-supabase.ts all
+~~~
+
+The script applies SQL migrations, sets configured function secrets and deploys the api Edge Function. It requires SUPABASE_ACCESS_TOKEN and VITE_SUPABASE_URL. The AI route remains disabled until an AI provider key is set as a server secret.
 
 ### Environment variables
 
-| Name | Purpose |
-| --- | --- |
-| `VITE_REGISTRY_ADDRESS` | Address of the deployed `OpenWarrantyRegistry` contract on Arc Testnet. Required for anchoring and verification. |
-| `CIRCLE_API_KEY` | Circle API key, server only. Needed for Google sign-in (the link service also hosts the `/circle/*` routes). Never commit it. |
-| `VITE_CIRCLE_APP_ID` | App ID from Circle Console, Wallets, User Controlled, Configurator. Needed for Google sign-in. |
-| `VITE_GOOGLE_CLIENT_ID` | Google OAuth Web client ID, also entered in the Circle Console Social Logins settings. Needed for Google sign-in. |
-| `VITE_WALLETCONNECT_PROJECT_ID` | Optional. Free project id from cloud.reown.com. Adds WalletConnect (mobile and hardware wallets by QR code). Without it, browser wallets and Coinbase Wallet still connect. |
-| `GROQ_API_KEY` | Optional, server secret. Turns on the model behind Ask AI using Groq (default model `openai/gpt-oss-20b`, change with `GROQ_MODEL`). |
-| `AI_API_KEY` | Optional, server secret. Same, for any other OpenAI-compatible endpoint. Without it, Ask AI answers from the docs and the user's records on the device. Also `AI_BASE_URL` and `AI_MODEL`. |
-| `VITE_API_BASE` | Optional. Backend base URL. Defaults to `/api` (the Vite proxy). In production use the Supabase Edge Function URL. |
-| `API_PROXY_TARGET` | Optional, local preview only. Send `/api` to the deployed Edge Function instead of the local server. |
-| `BACKUP_HMAC_SECRET` | Server secret (32+ characters) that signs backup sessions. Set as a Supabase function secret. |
-| `ALLOWED_ORIGINS` | Server setting: comma-separated app origins allowed to call the backend (wildcards such as `https://*.example.com` work). |
-| `SUPABASE_ACCESS_TOKEN` | Local only. Used by `scripts/deploy-supabase.ts` to run migrations and deploy. Never commit it. |
-| `VITE_SUPABASE_URL` | Supabase project URL. |
-| `VITE_SUPABASE_ANON_KEY` | Supabase public (anon) key. The database is closed to it. |
-| `DATA_DIR` | Optional. Where the local server keeps its files. Defaults to `./data`. |
-| `VITE_REGISTRY_DEPLOY_TX` | Optional. Deployment transaction hash, for reference. |
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| VITE_REGISTRY_ADDRESS | Browser | Deployed OpenWarrantyRegistry contract address on Arc Testnet; required for anchoring and verification. |
+| VITE_CIRCLE_APP_ID | Browser | Circle User-Controlled Wallets app ID for Google sign-in. |
+| VITE_GOOGLE_CLIENT_ID | Browser | Google OAuth Web client ID, also configured in Circle Console. |
+| VITE_WALLETCONNECT_PROJECT_ID | Browser, optional | Reown project ID for WalletConnect. Browser-injected wallets can still connect without it. |
+| VITE_API_BASE | Browser, optional | Backend URL. Defaults to /api; use the Supabase Edge Function URL in production. |
+| API_PROXY_TARGET | Local preview, optional | Routes the Vite /api proxy to a deployed Edge Function. |
+| CIRCLE_API_KEY | Server secret | Circle API access for Google sign-in and wallet operations. Never expose it to the browser. |
+| BACKUP_HMAC_SECRET | Server secret | 32-character minimum HMAC secret for backup-session tokens. |
+| ALLOWED_ORIGINS | Server | Comma-separated allowed app origins for backend CORS. |
+| AI_DEFAULT_PROVIDER | Server setting, optional | Initial provider ID: groq, gemini, openrouter, cloudflare or custom. A user choice in Settings overrides it in that browser. |
+| GROQ_API_KEY / GROQ_MODEL | Server secrets, optional | Enables Groq. Default model: openai/gpt-oss-20b. |
+| GEMINI_API_KEY / GEMINI_MODEL | Server secrets, optional | Enables Google Gemini through its OpenAI-compatible API. Default model: gemini-2.5-flash-lite. |
+| OPENROUTER_API_KEY / OPENROUTER_MODEL | Server secrets, optional | Enables OpenRouter. Default model: openrouter/free. |
+| CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_MODEL | Server secrets, optional | Enables Cloudflare Workers AI. Default model: @cf/zai-org/glm-4.7-flash. |
+| AI_API_KEY / AI_BASE_URL / AI_MODEL | Server secrets, optional | Enables a custom OpenAI-compatible provider. Default endpoint is OpenAI and default model is gpt-4o-mini. |
+| VITE_SUPABASE_URL | Build/deploy | Supabase project URL; also used by the deployment script to derive the project reference. |
+| VITE_SUPABASE_ANON_KEY | Browser, optional | Supabase public anon key. Database and storage access is routed through the Edge Function. |
+| SUPABASE_ACCESS_TOKEN | Local deploy only | Supabase Management API token used by scripts/deploy-supabase.ts. Never commit it. |
+| DATA_DIR | Local server, optional | Directory for local file-backed stores. Defaults to ./data. |
+| VITE_PUBLIC_APP_URL | Browser, optional | Public deployment URL shown as an Open button in Arc Studio preview. |
+| VITE_REGISTRY_DEPLOY_TX | Browser, optional | Deployment transaction hash for reference. |
+
+For Ask AI, add one or more provider credentials to .env as server-side values (never use a VITE_ prefix). For Supabase, run `bun run scripts/deploy-supabase.ts secrets` to set or update provider secrets; once configured, users can switch among them in Settings without deploying the function again. Free quotas and data policies vary: OpenRouter free variants have per-minute and daily limits, Cloudflare Workers AI currently includes 10,000 free Neurons per day, and Gemini free-tier requests may be used by Google to improve its products.
 
 Get test USDC for gas from the [Circle faucet](https://faucet.circle.com).
 
 ## Notes
 
-- Records are stored in the browser, per wallet address. Files are never uploaded: only the name, size and a SHA-256 fingerprint are kept.
-- The wallet that manages a record is not proof of legal ownership of the physical device.
+- Product records live locally until you enable encrypted backup. Encrypted backup and photo sync are optional.
+- Non-image attachment contents are not uploaded; the app stores their metadata and SHA-256 fingerprint.
+- The first wallet to anchor a product controls its on-chain event sequence. This is record control, not proof of physical-device ownership.

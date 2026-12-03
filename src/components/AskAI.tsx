@@ -9,7 +9,7 @@ import { findHowTo } from '@/lib/ask/playbook'
 import { answerLocal, type Answer } from '@/lib/ask/local'
 import { cachedChainStats, loadChainStats, type ChainStats } from '@/lib/chainStats'
 import { search } from '@/lib/ask/corpus'
-import { aiEnabled, askServer, AskError, recordsSummary } from '@/lib/ask/remote'
+import { loadAiConfig, askServer, AskError, recordsSummary } from '@/lib/ask/remote'
 import type { Product } from '@/lib/types'
 import { useRecords } from '@/lib/useRecords'
 import { warrantyStatus } from '@/lib/warranty'
@@ -23,6 +23,8 @@ interface Message {
   /** how the answer was produced */
   via?: 'model' | 'device'
   note?: string
+  /** true when this answer was generated with the opt-in record summary */
+  sharedRecords?: boolean
 }
 
 /** Suggested questions follow what is actually going on in the user's records. */
@@ -59,7 +61,7 @@ export default function AskAI() {
 
   useEffect(() => {
     if (!open) return
-    void aiEnabled().then(setModelOn)
+    void loadAiConfig().then((config) => setModelOn(config.enabled))
     void loadChainStats().then(setChain).catch(() => undefined)
     const id = requestAnimationFrame(() => field.current?.focus())
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
@@ -89,17 +91,23 @@ export default function AskAI() {
     try {
       const local = answerLocal(question, lang, products, now, chain)
       // questions about the user's own records are always answered on the device
-      if (local.fromRecords || local.offTopic || !modelOn) {
+      if (local.fromRecords || local.fromPlaybook || local.offTopic || !modelOn) {
         push({ role: 'assistant', text: local.text, sources: local.sources, actions: local.actions, via: 'device' })
         return
       }
       try {
-        const context = search(question, lang, 3).map((c) => `${c.title}: ${c.text}`)
+        const chunks = search(question, lang, 3)
+        const context = chunks.map((c) => `${c.title}: ${c.text}`)
         const how = findHowTo(question, lang)
         if (how) context.unshift(`Task "${how.title}": ${how.steps.map((s, i) => `${i + 1}. ${s}`).join(' ')}`)
         if (chain) context.unshift(`Public registry numbers on Arc Testnet (all wallets): ${chain.total} events anchored, ${chain.products} products, ${chain.wallets} wallets.`)
-        const text = await askServer({ question, lang, context, records: shareRecords ? recordsSummary(products, now) : undefined })
-        push({ role: 'assistant', text, sources: search(question, lang, 2).map((c) => ({ section: c.section, title: c.title })), via: 'model' })
+        // Never forward local record answers: they can contain device names and warranty dates.
+        const history = messages
+          .filter((m) => m.role === 'user' || (m.role === 'assistant' && m.via === 'model' && (!m.sharedRecords || shareRecords)))
+          .slice(-6)
+          .map(({ role, text }) => ({ role, content: text }))
+        const text = await askServer({ question, lang, context, history, records: shareRecords ? recordsSummary(products, now) : undefined })
+        push({ role: 'assistant', text, sources: chunks.map((c) => ({ section: c.section, title: c.title })), via: 'model', sharedRecords: shareRecords })
       } catch (e) {
         push({
           role: 'assistant',
@@ -230,7 +238,7 @@ export default function AskAI() {
                 maxLength={600}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault()
                     void ask(input)
                   }
